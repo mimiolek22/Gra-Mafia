@@ -49,7 +49,7 @@
 
         // Co sie dzieje po kliknieciu "Stworz nowy pokoj"
         document.getElementById("btnCreate").addEventListener("click", () => {
-            const nick = document.getElementById("nickInput").value;
+            const nick = document.getElementById("nickInput").value.trim();
 
             if (nick === "") {
                 alert("Musisz podac swoj nick!");
@@ -74,10 +74,10 @@
             });
         });
 
-        // --- DO��CZANIE DO ISTNIEJ�CEGO POKOJU --- //
+        // --- DOlaCZANIE DO ISTNIEJeCEGO POKOJU --- //
         document.getElementById("btnJoin").addEventListener("click", () => {
-            const nick = document.getElementById("nickInput").value;
-            const roomCode = document.getElementById("roomCodeInput").value;
+            const nick = document.getElementById("nickInput").value.trim();
+            const roomCode = document.getElementById("roomCodeInput").value.trim();
 
             if (nick === "" || roomCode === "") {
                 alert("Musisz podac swoj nick i kod pokoju!");

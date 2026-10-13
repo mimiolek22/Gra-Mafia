@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gra Mafia - Lobby</title>
+</head>
+<body>
+    <h1>Witaj w Mafii!</h1>
+
+    <div>
+        <label>Twoj nick:</label><br>
+        <input type="text" id="nickInput" placeholder="np. Wujek">
+    </div>
+    <br>
+    <div>
+        <button id="btnCreate">Stworz nowy pokoj</button>
+    </div>
+    <br><hr><br>
+    <div>
+        <label>Kod pokoju:</label><br>
+        <input type="text" id="roomCodeInput" placeholder="np. 1234">
+        <button id="btnJoin">Dolacz do gry</button>
+    </div>
+
+    <br>
+    <p style="font-weight: bold;">Status: <span id="status" style="color: blue;">Oczekuje...</span></p>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
+        // Importujemy funkcje 'ref' (odniesienie do miejsca w bazie) i 'set' (zapisywanie danych)
+        import { getDatabase, ref, set, get, child } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBbZr5sOX4YNlekG8s0_aF9WqbnWAiFoCI",
+            authDomain: "gra-mafia.firebaseapp.com",
+            projectId: "gra-mafia",
+            storageBucket: "gra-mafia.firebasestorage.app",
+            messagingSenderId: "187547473832",
+            appId: "1:187547473832:web:b3cd0b0d70e42d379c2f9d",
+            measurementId: "G-WDMN0YYGWN",
+            databaseURL: "https://gra-mafia-default-rtdb.europe-west1.firebasedatabase.app/",
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // --- LOGIKA GRY --- //
+
+        // Co sie dzieje po kliknieciu "Stworz nowy pokoj"
+        document.getElementById("btnCreate").addEventListener("click", () => {
+            const nick = document.getElementById("nickInput").value;
+
+            if (nick === "") {
+                alert("Musisz podac swoj nick!");
+                return; // Zatrzymujemy dzialanie, jesli pole jest puste
+            }
+
+            // Generujemy losowy 4-cyfrowy kod pokoju (od 1000 do 9999)
+            const randomCode = Math.floor(1000 + Math.random() * 9000).toString();
+
+            // Wskazujemy miejsce w bazie danych: "pokoje -> kod_pokoju -> gracze -> twoj_nick"
+            const playerRef = ref(db, 'pokoje/' + randomCode + '/gracze/' + nick);
+
+            // Zapisujemy gracza w bazie jako Hosta (zalozyciela pokoju)
+            set(playerRef, {
+                czy_jest_hostem: true,
+                rola: "nieprzypisana",
+                stan: "zywy"
+            }).then(() => {
+                document.getElementById("status").innerText = "Sukces! Twoj kod to: " + randomCode;
+            }).catch((error) => {
+                document.getElementById("status").innerText = "Blad polaczenia z baza!";
+            });
+        });
+
+        // --- DO��CZANIE DO ISTNIEJ�CEGO POKOJU --- //
+        document.getElementById("btnJoin").addEventListener("click", () => {
+            const nick = document.getElementById("nickInput").value;
+            const roomCode = document.getElementById("roomCodeInput").value;
+
+            if (nick === "" || roomCode === "") {
+                alert("Musisz podac swoj nick i kod pokoju!");
+                return;
+            }
+
+            // Pobieramy ca�� baz�, aby m�c w niej wyszukiwa�
+            const dbRef = ref(db);
+
+            // Sprawdzamy, czy w folderze "pokoje" istnieje wpisany kod
+            get(child(dbRef, `pokoje/${roomCode}`)).then((snapshot) => {
+                if (snapshot.exists()) {
+                    // Pok�j istnieje! Dodajemy gracza
+                    const playerRef = ref(db, `pokoje/${roomCode}/gracze/${nick}`);
+
+                    set(playerRef, {
+                        czy_jest_hostem: false, // Zwyk�y gracz, nie host
+                        rola: "nieprzypisana",
+                        stan: "zywy"
+                    }).then(() => {
+                        document.getElementById("status").innerText = "Sukces! Dolaczyles do pokoju: " + roomCode;
+                    });
+                } else {
+                    // Pok�j o takim kodzie nie istnieje w bazie
+                    document.getElementById("status").innerText = "Taki pokoj nie istnieje!";
+                }
+            }).catch((error) => {
+                document.getElementById("status").innerText = "Blad odczytu z bazy!";
+            });
+        });
+
+    </script>
+</body>
+</html>

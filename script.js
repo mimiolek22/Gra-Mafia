@@ -24,10 +24,9 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);//app-zmienna uruchamiajaca polaczenie z silnikiem firebase
 const db = getDatabase(app); //db - zmienna przechowujaca polaczenie z baza danych
-
+let myNick = ""; //zmienna pozwalajaca odgrzebac roll po  naszym nicku
 
 //---TU FRAGMENT GDZIE PRZECHODZIMY DO LOBBY CZYLI UKRYWAMY LOGOWANIE--//
-let myNick = "";
 function showLobby(roomCode, isHost) {
     // Resetujemy status na ekranie logowania w tle:
     document.getElementById("status").innerText = "Oczekuje...";//reset przy ewentualnym wywaleniu graczy
@@ -41,7 +40,7 @@ function showLobby(roomCode, isHost) {
     } else {
         document.getElementById("lobbyStatus").innerText = "Pomyślnie dołączono! Oczekuj na rozpoczęcie gry przez Hosta.";
     }
-
+    
     if (isHost) { //jesli host pokaz przycisk startu
         document.getElementById("btnStartGame").style.display = "block";
     }
@@ -65,13 +64,11 @@ function showLobby(roomCode, isHost) {
         }
     });
 
-    // 2. Nasłuchujemy stanu pokoju (czy Host wyszedł ALBO czy gra wystartowała)
+    //nasłuchujemy stanu pokoju (czy Host wyszedł ALBO czy gra wystartowała)
     const roomRef = ref(db, `pokoje/${roomCode}`);
     onValue(roomRef, (snapshot) => {
-        if (!snapshot.exists()) {
-            // Pokój usunięty (Host wyszedł)
-            // Zwykły gracz wraca do menu:
-            if (!isHost) {
+        if (!snapshot.exists()) { // Pokój usunięty (Host wyszedł)
+            if (!isHost) {// Zwykły gracz wraca do menu:
                 alert("Host opuscil gre! Pokoj zostal zamkniety.");
                 document.getElementById("lobbyScreen").style.display = "none";
                 document.getElementById("loginScreen").style.display = "block";
@@ -81,10 +78,10 @@ function showLobby(roomCode, isHost) {
         } else {
             // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
             const roomData = snapshot.val();
-            if (roomData.stan_gry === "w_trakcie") {
-                const myRole = roomData.gracze[myNick]?.rola;
-                if (myRole && myRole !== "nieprzypisana") {
-                    document.getElementById("lobbyStatus").innerText = "GRA WYSTARTOWAŁA! Twoja rola to: " + myRole.toUpperCase();
+            if (roomData.stan_gry === "w_trakcie") {//sprawdzamy, czy do bazy wleciała flaga oznaczająca start gry. Dopóki jest tam "lobby", ten fragment kodu nic nie robi.
+                const myRole = roomData.gracze[myNick]?.rola;//Bierzemy z bazy paczkę gracze, odszukujemy w niej gracza(używając szufladki myNick) i wyciągamy to, co siedzi w zmiennej rola.(?) to bezpiecznik nie wywali bledu jak mnie nie ma
+                if (myRole && myRole !== "nieprzypisana") {//czy zdazyla sie zmienic na wylosowana
+                    document.getElementById("lobbyStatus").innerText = "GRA WYSTARTOWAŁA! Twoja rola to: " + myRole.toUpperCase();//nadpis komunikatu
                 }
             }
         }
@@ -109,7 +106,7 @@ document.getElementById("btnCreate").addEventListener("click", () => { //znajdz 
         rola: "nieprzypisana",
         stan: "zywy"
     }).then(() => { //then oczekiwanie na odpowiedz z bazy danych gdy zapis sie uda to wykonaj
-
+        
         onDisconnect(roomRef).remove();//usuwa pokoj gdy host wyjdzie
         showLobby(randomCode, true); // true = gracz jest hostem funkcja uruhamiajca lobby
         update(roomRef, { stan_gry: "lobby" });//
@@ -154,29 +151,26 @@ document.getElementById("btnJoin").addEventListener("click", () => {
 });
 
 // --- LOGIKA PRZYCISKU "ROZPOCZNIJ GRE" (HOST) --- //
-document.getElementById("btnStartGame").addEventListener("click", () => {
-    const roomCode = document.getElementById("displayRoomCode").innerText;
+document.getElementById("btnStartGame").addEventListener("click", () => { //ucho słucha akcji 
+    const roomCode = document.getElementById("displayRoomCode").innerText;//czytamy kod który wyswietla sie w linijce w pokoju 
 
-    get(child(ref(db), `pokoje/${roomCode}/gracze`)).then((snapshot) => {
+    get(child(ref(db), `pokoje/${roomCode}/gracze`)).then((snapshot) => { //zapytanie (get), z prośbą o pobranie zawartości folderu gracze | laduja w zmiennej snapshot`.
         if (snapshot.exists()) {
-            const playersObj = snapshot.val();
-            const playerNicks = Object.keys(playersObj);
+            const playersObj = snapshot.val();//rozpakowanie danych 
+            const playerNicks = Object.keys(playersObj); //wyciagamy niki i powstaje lista string 
 
-            // Sprawdzamy czy jest minimum 3 graczy do gry w Mafię
-            if (playerNicks.length < 3) {
+            if (playerNicks.length < 3) {// Sprawdzamy czy jest minimum 3 graczy do gry w Mafię
                 alert("Do rozpoczęcia gry potrzeba co najmniej 3 graczy!");
                 return;
             }
 
-            // Mieszanie graczy (Algorytm Fisher-Yates)
-            for (let i = playerNicks.length - 1; i > 0; i--) {
+            for (let i = playerNicks.length - 1; i > 0; i--) {             // Mieszanie graczy (Algorytm Fisher-Yates)
                 const j = Math.floor(Math.random() * (i + 1));
                 [playerNicks[i], playerNicks[j]] = [playerNicks[j], playerNicks[i]];
             }
 
-            // Przydzielanie rol
-            const updates = {};
-            playerNicks.forEach((nick, index) => {
+            const updates = {};//pakujemy do jednego pudla i wyslemy potem 
+            playerNicks.forEach((nick, index) => { //petla po nikcach i numeze w liscie 
                 let assignedRole = "obywatel";
                 if (index === 0) {
                     assignedRole = "mafia";
@@ -184,14 +178,10 @@ document.getElementById("btnStartGame").addEventListener("click", () => {
                     assignedRole = "lekarz"; // Lekarz dostępny od 4 graczy
                 }
 
-                updates[`pokoje/${roomCode}/gracze/${nick}/rola`] = assignedRole;
+                updates[`pokoje/${roomCode}/gracze/${nick}/rola`] = assignedRole; //wysyłamy paczke z danymi do DB
             });
-
-            // Zmieniamy status pokoju na "w_trakcie"
-            updates[`pokoje/${roomCode}/stan_gry`] = "w_trakcie";
-
-            // Zapisujemy zmiany w bazie
-            update(ref(db), updates);
+            updates[`pokoje/${roomCode}/stan_gry`] = "w_trakcie"; //ten sam karton ze zmiana statusu "w_trakcie"
+            update(ref(db), updates); //wysyłamu 
         }
     });
 });

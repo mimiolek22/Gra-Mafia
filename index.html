@@ -1,4 +1,5 @@
-<!DOCTYPE html>
+<!--// --- LOBBY GRY MAFIA  --- //-->
+<!DOCTYPE html>  <!--wyglad strony html-->
 <html lang="pl">
 <head>
     <meta charset="UTF-8">
@@ -10,26 +11,36 @@
 
     <div>
         <label>Twoj nick:</label><br>
-        <input type="text" id="nickInput" placeholder="np. Wujek">
-    </div>
+        <input type="text" id="nickInput" placeholder="np. Wujek">  <!--id= "" to py js mogl odszukiwac to pole i zmieniac lub pobierac-->
+    </div>                                                         <!--placeholder to ten napis z przykladem wpisanego textu-->
     <br>
     <div>
-        <button id="btnCreate">Stworz nowy pokoj</button>
+        <button id="btnCreate">Stworz nowy pokoj</button> <!--przycisk stworz pokoj-->
     </div>
     <br><hr><br>
     <div>
         <label>Kod pokoju:</label><br>
         <input type="text" id="roomCodeInput" placeholder="np. 1234">
-        <button id="btnJoin">Dolacz do gry</button>
     </div>
-
     <br>
-    <p style="font-weight: bold;">Status: <span id="status" style="color: blue;">Oczekuje...</span></p>
+    <button id="btnJoin">Dolacz do gry</button>
+    <br>
+    <p style="font-weight: bold;">Status: <span id="status" style="color: blue;">Oczekuje...</span></p> <!--id do zmiany statusu-->
 
+    <!--// --- SKRYPT JS --- //-->
     <script type="module">
+        //module pozwala nam importowac kod napisany przez kogos innego
         import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
-        // Importujemy funkcje 'ref' (odniesienie do miejsca w bazie) i 'set' (zapisywanie danych)
-        import { getDatabase, ref, set, get, child } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+        //initializeApp() - funkcja inicjalizujaca polaczenie z baza danych firebase
+        import { getDatabase, ref, set, get, child, remove, onDisconnect, onValue } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+        //getDatabase() - funkcja pozwalajaca na polaczenie z baza danych
+        //ref (reference) – tworzy ścieżkę/adres do konkretnego miejsca w bazie
+        //set – funkcja, która wysyła paczkę danych pod wskazany adres.
+        //get – funkcja, która prosi bazę o wydanie danych spod adresu.
+        //child – narzędzie do wchodzenia w podfoldery bazy.
+        //remove - narzedzie do usuwania danych z bazy
+        //onDisconnect - funkcja sprawdzajaca czy host wyszedl jak tak to usuwa pokoj
+        //onValue - funkcja sprawdzajaca zmiany w database
 
         const firebaseConfig = {
             apiKey: "AIzaSyBbZr5sOX4YNlekG8s0_aF9WqbnWAiFoCI",
@@ -42,39 +53,37 @@
             databaseURL: "https://gra-mafia-default-rtdb.europe-west1.firebasedatabase.app/",
         };
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
+        const app = initializeApp(firebaseConfig);//app-zmienna uruchamiajaca polaczenie z silnikiem firebase
+        const db = getDatabase(app); //db - zmienna przechowujaca polaczenie z baza danych
 
         // --- LOGIKA GRY --- //
 
-        // Co sie dzieje po kliknieciu "Stworz nowy pokoj"
-        document.getElementById("btnCreate").addEventListener("click", () => {
-            const nick = document.getElementById("nickInput").value.trim();
+        //działanie gdy STWORZ NOWY POKOJ
+        document.getElementById("btnCreate").addEventListener("click", () => { //znajdz przycisk i czekaj na uzycie, gdy uzyty to wykonaj{}
+            const nick = document.getElementById("nickInput").value.trim(); //znajduje nik i ucina spaceje trimem
 
-            if (nick === "") {
+            if (nick === "") {//by był nick
                 alert("Musisz podac swoj nick!");
-                return; // Zatrzymujemy dzialanie, jesli pole jest puste
+                return;
             }
 
-            // Generujemy losowy 4-cyfrowy kod pokoju (od 1000 do 9999)
-            const randomCode = Math.floor(1000 + Math.random() * 9000).toString();
+            const randomCode = Math.floor(1000 + Math.random() * 9000).toString();//generujemy losowy kod pokoju ____//Math.random daje ulamek //to.String robi z tego tekst
 
-            // Wskazujemy miejsce w bazie danych: "pokoje -> kod_pokoju -> gracze -> twoj_nick"
-            const playerRef = ref(db, 'pokoje/' + randomCode + '/gracze/' + nick);
-
-            // Zapisujemy gracza w bazie jako Hosta (zalozyciela pokoju)
-            set(playerRef, {
+            const playerRef = ref(db, 'pokoje/' + randomCode + '/gracze/' + nick);//wskazujemy miejsce w bazie danych pokoje->kod_pokoju->gracze->twoj_nick
+            const roomRef = ref(db, 'pokoje/' + randomCode);//miejsce wskazuje dla pokoju w DB
+            set(playerRef, {// Zapisujemy gracza w bazie jako Hosta
                 czy_jest_hostem: true,
                 rola: "nieprzypisana",
                 stan: "zywy"
-            }).then(() => {
+            }).then(() => { //then oczekiwanie na odpowiedz z bazy danych gdy zapis sie uda to wykonaj
+                onDisconnect(roomRef).remove();//usuwa pokoj gdy host wyjdzie
                 document.getElementById("status").innerText = "Sukces! Twoj kod to: " + randomCode;
             }).catch((error) => {
                 document.getElementById("status").innerText = "Blad polaczenia z baza!";
             });
         });
 
-        // --- DOlaCZANIE DO ISTNIEJeCEGO POKOJU --- //
+        // --- DOlACZANIE DO ISTNIEJACEGO POKOJU --- //
         document.getElementById("btnJoin").addEventListener("click", () => {
             const nick = document.getElementById("nickInput").value.trim();
             const roomCode = document.getElementById("roomCodeInput").value.trim();
@@ -83,25 +92,37 @@
                 alert("Musisz podac swoj nick i kod pokoju!");
                 return;
             }
+ 
+            const dbRef = ref(db);//pobieramy baze by w niej szukac
 
-            // Pobieramy ca�� baz�, aby m�c w niej wyszukiwa�
-            const dbRef = ref(db);
-
-            // Sprawdzamy, czy w folderze "pokoje" istnieje wpisany kod
-            get(child(dbRef, `pokoje/${roomCode}`)).then((snapshot) => {
-                if (snapshot.exists()) {
-                    // Pok�j istnieje! Dodajemy gracza
-                    const playerRef = ref(db, `pokoje/${roomCode}/gracze/${nick}`);
+            get(child(dbRef, `pokoje/${roomCode}`)).then((snapshot) => {//sprawdzamy, czy w folderze pokoje istnieje wpisany kod
+                if (snapshot.exists()) {//jesli istnieje to zapisujemy go tam
+                    const playerRef = ref(db, `pokoje/${roomCode}/gracze/${nick}`);//sciezka zapisu
 
                     set(playerRef, {
-                        czy_jest_hostem: false, // Zwyk�y gracz, nie host
+                        czy_jest_hostem: false,
                         rola: "nieprzypisana",
                         stan: "zywy"
                     }).then(() => {
+                        //1. Usuwa tylko jego z pokoju 
+                        onDisconnect(playerRef).remove();
                         document.getElementById("status").innerText = "Sukces! Dolaczyles do pokoju: " + roomCode;
+
+                        // 2.Nasłuchujemy całego pokoju na żywo
+                        const roomRef = ref(db, `pokoje/${roomCode}`);
+
+                        onValue(roomRef, (snapshot) => {
+                            if (!snapshot.exists()) {//jesli pokoj przestal istnie (bo Host wyszedł)
+                                alert("Host opuscil gre! Pokoj zostal zamkniety.");
+
+                                document.getElementById("status").innerText = "Pokoj zamkniety. Wybierz inny pokój.";//czyszczenie ekranu i powrót do wyboru pokoju
+                                document.getElementById("roomCodeInput").value = "";
+
+                                // (W przyszłości w tym miejscu ukryjemy ekran gry i pokażemy z powrotem ekran logowania)
+                            }
+                        });
                     });
-                } else {
-                    // Pok�j o takim kodzie nie istnieje w bazie
+                } else {//jesli nie istnieje 
                     document.getElementById("status").innerText = "Taki pokoj nie istnieje!";
                 }
             }).catch((error) => {

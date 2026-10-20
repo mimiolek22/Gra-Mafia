@@ -31,6 +31,7 @@
 
     <div id="lobbyScreen" style="display: none;">       <!--pudełko 2 na lobby na początku nie widoczne-->
         <h2>Pokój: <span id="displayRoomCode" style="color: red;"></span></h2>
+        <p id="lobbyStatus" style="color: green; font-weight: bold;"></p>
         <h3>Lista graczy:</h3>                              <!-- Pusta lista (ul) do której JS będzie dorzucał nicki-->
         <ul id="playersList"></ul>
 
@@ -70,10 +71,18 @@
 
         //---TU FRAGMENT GDZIE PRZECHODZIMY DO LOBBY CZYLI UKRYWAMY LOGOWANIE--//
         function showLobby(roomCode, isHost) {
+            // Resetujemy status na ekranie logowania w tle:
+            document.getElementById("status").innerText = "Oczekuje...";//reset przy ewentualnym wywaleniu graczy
+
             document.getElementById("loginScreen").style.display = "none";//przestajemy pokazywac loggin i (display block) pokaz lobby
             document.getElementById("lobbyScreen").style.display = "block";
             document.getElementById("displayRoomCode").innerText = roomCode; //znajdujemy na ekranie Lobby miejsce (span) przygotowane na wyświetlenie kodu i wstrzykujemy tam jako tekst zmienną roomCode
 
+            if (isHost) { //napisy UE
+                document.getElementById("lobbyStatus").innerText = "Pomyślnie stworzono pokój! Udostępnij kod znajomym.";
+            } else {
+                document.getElementById("lobbyStatus").innerText = "Pomyślnie dołączono! Oczekuj na rozpoczęcie gry przez Hosta.";
+            }
             if (isHost) { //jesli host pokaz przycisk startu
                 document.getElementById("btnStartGame").style.display = "block";
             }
@@ -118,7 +127,6 @@
             }).then(() => { //then oczekiwanie na odpowiedz z bazy danych gdy zapis sie uda to wykonaj
 
                 onDisconnect(roomRef).remove();//usuwa pokoj gdy host wyjdzie
-                document.getElementById("status").innerText = "Sukces! Twoj kod to: " + randomCode;
                 showLobby(randomCode, true); // true = gracz jest hostem funkcja uruhamiajca lobby
 
             }).catch((error) => {
@@ -148,8 +156,7 @@
                         stan: "zywy"
                     }).then(() => {
                         //1. Usuwa tylko jego z pokoju
-                        onDisconnect(playerRef).remove();
-                        document.getElementById("status").innerText = "Sukces! Dolaczyles do pokoju: " + roomCode;
+                        onDisconnect(playerRef).remove();                        
                         showLobby(roomCode, false); // false = zwykły gracz uruchamia widok lobby 
 
                         // 2.Nasłuchujemy całego pokoju na żywo

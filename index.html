@@ -5,6 +5,139 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gra Mafia - Lobby</title>
+    <style>
+        /* ========================================================
+           GLOBALNE USTAWIENIA - Mroczny klimat i tło mafijne (kod CSS)
+           ======================================================== */
+        body {
+            /* Przyciemniony obrazek z ludźmi przy stole w tle */
+            background: linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.85)), url('tlo.jpg');
+            background-size: cover; /* Rozciąga tło na całą stronę */
+            background-position: center; /* Środkuje grafikę */
+            background-attachment: fixed; /* Tło nie będzie się przewijać */
+            color: #f5f5f5; /* Jasny, lekko szary tekst */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; /* Klasyczna, czytelna czcionka */
+            display: flex;
+            flex-direction: column;
+            align-items: center; /* Wyśrodkowanie całej zawartości w poziomie */
+            margin: 0;
+            padding-top: 6vh; /* Lekki odstęp od górnej krawędzi */
+            min-height: 100vh; /* Tło pokryje minimum całą wysokość ekranu */
+            box-sizing: border-box;
+        }
+
+        /* Główny, złowrogi tytuł gry */
+        h1 {
+            color: #d32f2f; /* Krwista czerwień */
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.9), 0 0 10px rgba(211, 47, 47, 0.3); /* Mroczna poświata */
+            font-size: 2.2em;
+            margin-bottom: 25px;
+            text-transform: uppercase; /* Duże litery */
+            letter-spacing: 2px; /* Rozstrzelenie liter */
+            text-align: center;
+        }
+
+        /* ========================================================
+           EKRAN LOGOWANIA / TWORZENIA POKOJU (loginScreen)
+           ======================================================== */
+        #loginScreen {
+            /* Półprzezroczyste czarne tło z efektem rozmycia spodu (blur) */
+            background-color: rgba(20, 20, 20, 0.85);
+            backdrop-filter: blur(8px); /* Rozmycie tła za okienkiem */
+            border: 1px solid #333333; /* Subtelna, ciemna ramka */
+            border-top: 3px solid #d32f2f; /* Akcent krwistej czerwieni na górze okna */
+            border-radius: 12px; /* Zaokrąglone rogi */
+            padding: 40px 30px;
+            width: 100%;
+            max-width: 350px; /* Optymalna szerokość okienka */
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8); /* Głęboki cień rzucany przez okienko */
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        /* Etykiety tekstowe */
+        label {
+            font-size: 1em;
+            color: #b0b0b0; /* Przygaszony szary dla klimatu */
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+            display: inline-block;
+        }
+
+        /* Pola tekstowe (Nick i Kod Pokoju) */
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            margin-top: 5px;
+            border: 1px solid #444; /* Ciemna obwódka */
+            border-radius: 6px;
+            background-color: #1a1a1a; /* Bardzo ciemne pole wpisywania */
+            color: #fff; /* Biały tekst gracza */
+            font-size: 1.1em;
+            text-align: center;
+            box-sizing: border-box;
+            transition: border-color 0.3s, box-shadow 0.3s; /* Płynne efekty */
+        }
+
+            /* Aktywne pole tekstowe po kliknięciu */
+            input[type="text"]:focus {
+                outline: none;
+                border-color: #d32f2f; /* Czerwona ramka */
+                box-shadow: 0 0 8px rgba(211, 47, 47, 0.4); /* Poświata aktywności */
+            }
+
+        /* Przycisk - Wspólne style dla Stwórz i Dołącz */
+        button {
+            background-color: #8b0000; /* Ciemnoczerwony */
+            color: #ffffff;
+            border: 1px solid #a30000;
+            padding: 14px 20px;
+            font-size: 1em;
+            border-radius: 6px;
+            cursor: pointer; /* Zmiana kursora na łapkę */
+            width: 100%;
+            margin-top: 15px;
+            font-weight: bold;
+            text-transform: uppercase; /* Wielkie litery */
+            letter-spacing: 1px;
+            transition: background-color 0.3s ease, transform 0.1s ease, box-shadow 0.3s;
+        }
+
+            /* Po najechaniu myszką na przycisk */
+            button:hover {
+                background-color: #b71c1c; /* Jaśniejsza, żywsza czerwień */
+                box-shadow: 0 0 12px rgba(183, 28, 28, 0.5);
+            }
+
+            /* Efekt kliknięcia przycisku */
+            button:active {
+                transform: scale(0.97); /* Lekkie ugięcie w dół */
+            }
+
+        /* Linia dzieląca (hr) sekcje tworzenia i dołączania */
+        hr {
+            border: 0;
+            height: 1px;
+            background: linear-gradient(to right, transparent, #555, transparent); /* Łagodna, zanikająca linia */
+            margin: 25px 0;
+        }
+
+        /* Sekcja statusu na samym dole */
+        p {
+            margin-top: 25px;
+            font-size: 0.95em;
+            color: #888; /* Przyciemniony tekst "Status:" */
+        }
+
+        /* Nadpisanie Twojego niebieskiego inline-stylu dla statusu "Oczekuje..." */
+        #status {
+            color: #64b5f6 !important; /* Jasnoniebieski, dobrze widoczny na ciemnym tle */
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(100, 181, 246, 0.3);
+        }
+    </style>
+
 </head>
 <body>
     <h1>Witaj w Mafii online v.beta!</h1>

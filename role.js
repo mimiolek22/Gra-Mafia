@@ -1,4 +1,4 @@
-// --- KLASA BAZOWA (Rodzic wszystkich ról) --- //
+//KLASA BAZOWA//ROLE// 
 export class Rola {
     constructor(nazwa, druzyna, opis) {
         this.nazwa = nazwa;       // np. "Lekarz"
@@ -12,27 +12,27 @@ export class Rola {
     }
 }
 
-// --- KONKRETNE ROLE (Dzieci dziedzicz¹ce po Roli) --- //
+//KONKRETNE ROLE//
 export class Obywatel extends Rola {
     constructor() {
         // Wywo³ujemy konstruktor rodzica (super) z konkretnymi danymi
-        super("Obywatel", "miasto", "W nocy œpisz, a w dzieñ szukasz mafii!");
+        super("Obywatel", "miasto", "W nocy spisz, a w dzien szukasz mafii!");
     }
 }
 
 export class Mafia extends Rola {
     constructor() {
-        super("Mafia", "mafia", "Co noc wybierasz jedn¹ osobê do eliminacji.");
+        super("Mafia", "mafia", "Co noc wybierasz jedn¹ osobe do eliminacji.");
     }
 }
 
 export class Lekarz extends Rola {
     constructor() {
-        super("Lekarz", "miasto", "Co noc mo¿esz uratowaæ jedn¹ osobê przed œmierci¹.");
+        super("Lekarz", "miasto", "Co noc mo¿esz uratowac jedna osobe przed smiercia.");
     }
 }
 
-// --- REJESTR RÓL (S³ownik ³¹cz¹cy tekst z bazy z Klas¹) --- //
+// --- REJESTR RÓL - s³ownik ³¹cz¹cy tekst z bazy z Klas¹//
 export const RejestrRol = {
     "mafia": Mafia,
     "lekarz": Lekarz,

@@ -96,15 +96,6 @@ function showLobby(roomCode, isHost) {
                         `GRA WYSTARTOWAŁA! Jesteś: ${mojaRolaObiekt.nazwa.toUpperCase()} - ${mojaRolaObiekt.opis}`;
                 }
             }
-            //STARE POBIERANIE ROLI Z BAZY A NIE Z PLIKU roles.js//
-            /* // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
-            const roomData = snapshot.val();
-            if (roomData.stan_gry === "w_trakcie") {//sprawdzamy, czy do bazy wleciała flaga oznaczająca start gry. Dopóki jest tam "lobby", ten fragment kodu nic nie robi.
-                const myRole = roomData.gracze[myNick]?.rola;//Bierzemy z bazy paczkę gracze, odszukujemy w niej gracza(używając szufladki myNick) i wyciągamy to, co siedzi w zmiennej rola.(?) to bezpiecznik nie wywali bledu jak mnie nie ma
-                if (myRole && myRole !== "nieprzypisana") {//czy zdazyla sie zmienic na wylosowana
-                    document.getElementById("lobbyStatus").innerText = "GRA WYSTARTOWAŁA! Twoja rola to: " + myRole.toUpperCase();//nadpis komunikatu
-                }
-            }*/
         }
     });
 }

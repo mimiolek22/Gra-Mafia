@@ -2,7 +2,7 @@
 //initializeApp() - funkcja inicjalizujaca polaczenie z baza danych firebase
 import { getDatabase, ref, set, get, child, remove, onDisconnect, onValue, update } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 //RejestrRole - pobierał tylko nasz nowy słownik z rolami a nie wszytkie role
-import { RejestrRol } from './roles.js';
+import { RejestrRol } from './role.js';
 /*//getDatabase() - funkcja pozwalajaca na polaczenie z baza danych
 //ref (reference) – tworzy ścieżkę/adres do konkretnego miejsca w bazie
 //set – funkcja, która wysyła paczkę danych pod wskazany adres.

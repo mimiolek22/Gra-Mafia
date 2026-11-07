@@ -1,6 +1,8 @@
 ﻿import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
 //initializeApp() - funkcja inicjalizujaca polaczenie z baza danych firebase
 import { getDatabase, ref, set, get, child, remove, onDisconnect, onValue, update } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+//RejestrRole - pobierał tylko nasz nowy słownik z rolami a nie wszytkie role
+import { RejestrRol } from './roles.js';
 /*//getDatabase() - funkcja pozwalajaca na polaczenie z baza danych
 //ref (reference) – tworzy ścieżkę/adres do konkretnego miejsca w bazie
 //set – funkcja, która wysyła paczkę danych pod wskazany adres.
@@ -77,13 +79,32 @@ function showLobby(roomCode, isHost) {
             }
         } else {
             // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
+            // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
+            const roomData = snapshot.val();
+            if (roomData.stan_gry === "w_trakcie") {
+                const myRoleString = roomData.gracze[myNick]?.rola;
+
+                if (myRoleString && myRoleString !== "nieprzypisana") {
+
+                    // 1. Szukamy Klasy w słowniku (jeśli nie znajdzie, domyślnie bierze Obywatela)
+                    const KlasaRoli = RejestrRol[myRoleString] || RejestrRol["obywatel"];
+
+                    // 2. Tworzymy obiekt (niezależnie od tego, co to za rola!)
+                    let mojaRolaObiekt = new KlasaRoli();
+
+                    document.getElementById("lobbyStatus").innerText =
+                        `GRA WYSTARTOWAŁA! Jesteś: ${mojaRolaObiekt.nazwa.toUpperCase()} - ${mojaRolaObiekt.opis}`;
+                }
+            }
+            //STARE POBIERANIE ROLI Z BAZY A NIE Z PLIKU roles.js//
+            /* // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
             const roomData = snapshot.val();
             if (roomData.stan_gry === "w_trakcie") {//sprawdzamy, czy do bazy wleciała flaga oznaczająca start gry. Dopóki jest tam "lobby", ten fragment kodu nic nie robi.
                 const myRole = roomData.gracze[myNick]?.rola;//Bierzemy z bazy paczkę gracze, odszukujemy w niej gracza(używając szufladki myNick) i wyciągamy to, co siedzi w zmiennej rola.(?) to bezpiecznik nie wywali bledu jak mnie nie ma
                 if (myRole && myRole !== "nieprzypisana") {//czy zdazyla sie zmienic na wylosowana
                     document.getElementById("lobbyStatus").innerText = "GRA WYSTARTOWAŁA! Twoja rola to: " + myRole.toUpperCase();//nadpis komunikatu
                 }
-            }
+            }*/
         }
     });
 }

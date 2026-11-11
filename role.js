@@ -6,8 +6,7 @@ export class Rola {
         this.opis = opis;         // Wiadomoœæ powitalna i instrukcja dla gracza
     }
 
-    // Domyœlna akcja nocna (nadpisywana przez konkretne role)
-    wykonajAkcjeNocna() {
+    wykonajAkcjeNocna() {// Domyœlna akcja nocna (nadpisywana przez konkretne role)
         return null;
     }
 }
@@ -15,60 +14,67 @@ export class Rola {
 //KONKRETNE ROLE//
 export class Obywatel extends Rola {
     constructor() {
-        // Wywo³ujemy konstruktor rodzica (super) z konkretnymi danymi
+        // Wywo³ujemy konstruktor rodzica z konkretnymi danymi
         super("Obywatel", "miasto", "W nocy spisz, a w dzien szukasz mafii!");
     }
 }
-
 export class Mafia extends Rola {
     constructor() {
         super("Mafia", "mafia", "Co noc wybierasz jedn¹ osobe do eliminacji.");
     }
 }
-
 export class Lekarz extends Rola {
     constructor() {
         super("Lekarz", "miasto", "Co noc mo¿esz uratowac jedna osobe przed smiercia.");
     }
 }
-
-// --- REJESTR RÓL - s³ownik ³¹cz¹cy tekst z bazy z Klas¹//
+export class Detektyw extends Rola {
+    constructor() {
+        super("Detektyw", "miasto", "Co noc mo¿esz sprawdziæ podejrzana osobê i dowiedzieæ siê czy jest z mafii");
+    }
+}
+export class Terrorysta extends Rola {
+    constructor() {
+        super("Terrorysta", "miasto", "Gdy obywatele wwyzuca cie podczas glosowania mozesz wybrac osobe, ktora odpadnie z toba!");
+    }
+}
+export class B³azen extends Rola {
+    constructor() {
+        super("B³azen", "freeluncer", "Twoim zadaniem jest  zostac wyglosowanym na obradach miasta. Wtedy wygrywasz gre!");
+    }
+}
+// --- REJESTR RÓL - s³ownik ³¹cz¹cy tekst z bazy z Klas¹//// Jak dodasz now¹ rolê, dopisujesz j¹ tylko tutaj
 export const RejestrRol = {
     "mafia": Mafia,
     "lekarz": Lekarz,
-    "obywatel": Obywatel
-    // Jak dodasz now¹ rolê, dopisujesz j¹ tylko tutaj, np:
-    // "detektyw": Detektyw
+    "obywatel": Obywatel,
+    "detektyw": Detektyw,
+    "terrorysta": Terrorysta,
+    "b³azen": B³azen,
 };
 
 // --- KONFIGURACJA ODBLOKOWYWANIA RÓL SPECJALNYCH --- //
 const ROLE_SPECJALNE = [
-    { rola: "lekarz", minGraczy: 4 }
-    // Tutaj w przysz³oœci dopisujesz kolejne role, np.:
-    // { rola: "detektyw", minGraczy: 5 }
+    { rola: "lekarz", minGraczy: 8 },
+    { rola: "detektyw", minGraczy: 8 },
+    { rola: "terrorysta", minGraczy: 8 },
+    { rola: "b³azen", minGraczy: 9 }, 
 ];
 
 // --- DYNAMICZNY GENERATOR TALII RÓL --- //
 export function pobierzTalieRol(liczbaGraczy) {
     const talia = [];
-
-    // 1. Liczba Mafii z Twojego wzoru: 3n-1, 3n, 3n+1
-    const liczbaMafii = Math.floor((liczbaGraczy + 1) / 3);
+    const liczbaMafii = Math.floor((liczbaGraczy + 1) / 3); //liczba Mafii ze wzoru: 3n-1, 3n, 3n+1
     for (let i = 0; i < liczbaMafii; i++) {
         talia.push("mafia");
     }
-
-    // 2. Automatyczne dodawanie ról specjalnych spe³niaj¹cych próg graczy
-    ROLE_SPECJALNE.forEach(wpis => {
+    ROLE_SPECJALNE.forEach(wpis => { //automatyczne dodawanie ról specjalnych spe³niaj¹cych próg graczy
         if (liczbaGraczy >= wpis.minGraczy) {
             talia.push(wpis.rola);
         }
     });
-
-    // 3. Uzupe³nienie reszty miejsc niewinnymi Obywatelami
-    while (talia.length < liczbaGraczy) {
+    while (talia.length < liczbaGraczy) {//uzupe³nienie reszty miejsc niewinnymi Obywatelami
         talia.push("obywatel");
     }
-
     return talia;
 }

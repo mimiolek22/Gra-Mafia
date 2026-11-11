@@ -40,3 +40,35 @@ export const RejestrRol = {
     // Jak dodasz now¹ rolê, dopisujesz j¹ tylko tutaj, np:
     // "detektyw": Detektyw
 };
+
+// --- KONFIGURACJA ODBLOKOWYWANIA RÓL SPECJALNYCH --- //
+const ROLE_SPECJALNE = [
+    { rola: "lekarz", minGraczy: 4 }
+    // Tutaj w przysz³oœci dopisujesz kolejne role, np.:
+    // { rola: "detektyw", minGraczy: 5 }
+];
+
+// --- DYNAMICZNY GENERATOR TALII RÓL --- //
+export function pobierzTalieRol(liczbaGraczy) {
+    const talia = [];
+
+    // 1. Liczba Mafii z Twojego wzoru: 3n-1, 3n, 3n+1
+    const liczbaMafii = Math.floor((liczbaGraczy + 1) / 3);
+    for (let i = 0; i < liczbaMafii; i++) {
+        talia.push("mafia");
+    }
+
+    // 2. Automatyczne dodawanie ról specjalnych spe³niaj¹cych próg graczy
+    ROLE_SPECJALNE.forEach(wpis => {
+        if (liczbaGraczy >= wpis.minGraczy) {
+            talia.push(wpis.rola);
+        }
+    });
+
+    // 3. Uzupe³nienie reszty miejsc niewinnymi Obywatelami
+    while (talia.length < liczbaGraczy) {
+        talia.push("obywatel");
+    }
+
+    return talia;
+}

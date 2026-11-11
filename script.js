@@ -2,7 +2,7 @@
 //initializeApp() - funkcja inicjalizujaca polaczenie z baza danych firebase
 import { getDatabase, ref, set, get, child, remove, onDisconnect, onValue, update } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 //RejestrRole - pobierał tylko nasz nowy słownik z rolami a nie wszytkie role
-import { RejestrRol } from './role.js';
+import { RejestrRol, pobierzTalieRol } from './role.js';
 /*//getDatabase() - funkcja pozwalajaca na polaczenie z baza danych
 //ref (reference) – tworzy ścieżkę/adres do konkretnego miejsca w bazie
 //set – funkcja, która wysyła paczkę danych pod wskazany adres.
@@ -80,20 +80,22 @@ function showLobby(roomCode, isHost) {
         } else {
             // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
             // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
+            // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
             const roomData = snapshot.val();
             if (roomData.stan_gry === "w_trakcie") {
                 const myRoleString = roomData.gracze[myNick]?.rola;
 
                 if (myRoleString && myRoleString !== "nieprzypisana") {
-
-                    // 1. Szukamy Klasy w słowniku (jeśli nie znajdzie, domyślnie bierze Obywatela)
                     const KlasaRoli = RejestrRol[myRoleString] || RejestrRol["obywatel"];
-
-                    // 2. Tworzymy obiekt (niezależnie od tego, co to za rola!)
                     let mojaRolaObiekt = new KlasaRoli();
 
-                    document.getElementById("lobbyStatus").innerText =
-                        `GRA WYSTARTOWAŁA! Jesteś: ${mojaRolaObiekt.nazwa.toUpperCase()} - ${mojaRolaObiekt.opis}`;
+                    // --- PRZEŁĄCZANIE WIDOKU (SPA) --- //
+                    document.getElementById("lobbyScreen").style.display = "none";
+                    document.getElementById("gameScreen").style.display = "block";
+
+                    // Wyświetlamy dane o roli na nowym ekranie gry
+                    document.getElementById("myRoleTitle").innerText = "Jesteś: " + mojaRolaObiekt.nazwa.toUpperCase();
+                    document.getElementById("myRoleDesc").innerText = mojaRolaObiekt.opis;
                 }
             }
         }
@@ -163,37 +165,45 @@ document.getElementById("btnJoin").addEventListener("click", () => {
 });
 
 // --- LOGIKA PRZYCISKU "ROZPOCZNIJ GRE" (HOST) --- //
-document.getElementById("btnStartGame").addEventListener("click", () => { //ucho słucha akcji 
-    const roomCode = document.getElementById("displayRoomCode").innerText;//czytamy kod który wyswietla sie w linijce w pokoju 
+document.getElementById("btnStartGame").addEventListener("click", () => { //ucho słucha akcji
+    // Pobieramy kod pokoju z napisu na ekranie Hosta
+    const roomCode = document.getElementById("displayRoomCode").innerText;//czytamy kod który wyswietla sie w linijce w pokoju
 
-    get(child(ref(db), `pokoje/${roomCode}/gracze`)).then((snapshot) => { //zapytanie (get), z prośbą o pobranie zawartości folderu gracze | laduja w zmiennej snapshot`.
+    // Pobieramy jednorazowo z bazy listę graczy z tego pokoju
+    get(child(ref(db), `pokoje/${roomCode}/gracze`)).then((snapshot) => {//zapytanie (get), z prośbą o pobranie zawartości folderu gracze | laduja w zmiennej snapshot
+        // Sprawdzamy czy folder z graczami istnieje w bazie
         if (snapshot.exists()) {
-            const playersObj = snapshot.val();//rozpakowanie danych 
-            const playerNicks = Object.keys(playersObj); //wyciagamy niki i powstaje lista string 
+            const playersObj = snapshot.val();//rozpakowanie danych
+            const playerNicks = Object.keys(playersObj);//wyciagamy niki i powstaje lista string
 
-            if (playerNicks.length < 3) {// Sprawdzamy czy jest minimum 3 graczy do gry w Mafię
+            // Sprawdzamy czy jest minimum 3 graczy do gry (wersja do testów)
+            if (playerNicks.length < 3) {
                 alert("Do rozpoczęcia gry potrzeba co najmniej 3 graczy!");
                 return;
             }
 
-            for (let i = playerNicks.length - 1; i > 0; i--) {             // Mieszanie graczy (Algorytm Fisher-Yates)
+            /* --- WERSJA DOCELOWA (odkomentuj po testach): ---
+            // Sprawdzamy czy jest minimum 8 graczy do gry w Mafię
+            if (playerNicks.length < 8) {
+                alert("Do rozpoczęcia gry potrzeba co najmniej 8 graczy!");
+                return;
+            }
+            */
+            const taliaRol = pobierzTalieRol(playerNicks.length); // Pobieramy z naszej puli dynamicznie wygenerowaną talię ról
+
+            for (let i = taliaRol.length - 1; i > 0; i--) {  // Mieszanie ról (Algorytm Fisher-Yates)
                 const j = Math.floor(Math.random() * (i + 1));
-                [playerNicks[i], playerNicks[j]] = [playerNicks[j], playerNicks[i]];
+                [taliaRol[i], taliaRol[j]] = [taliaRol[j], taliaRol[i]];
             }
 
-            const updates = {};//pakujemy do jednego pudla i wyslemy potem 
-            playerNicks.forEach((nick, index) => { //petla po nikcach i numeze w liscie 
-                let assignedRole = "obywatel";
-                if (index === 0) {
-                    assignedRole = "mafia";
-                } else if (index === 1 && playerNicks.length >= 4) {
-                    assignedRole = "lekarz"; // Lekarz dostępny od 4 graczy
-                }
+            const updates = {};// Przygotowujemy paczkę zmian (updates) do wysłania do bazy
 
-                updates[`pokoje/${roomCode}/gracze/${nick}/rola`] = assignedRole; //wysyłamy paczke z danymi do DB
+            playerNicks.forEach((nick, index) => {// Przydzielanie wymieszanych ról graczom po kolei
+                updates[`pokoje/${roomCode}/gracze/${nick}/rola`] = taliaRol[index];
             });
-            updates[`pokoje/${roomCode}/stan_gry`] = "w_trakcie"; //ten sam karton ze zmiana statusu "w_trakcie"
-            update(ref(db), updates); //wysyłamu 
+
+            updates[`pokoje/${roomCode}/stan_gry`] = "w_trakcie"; // Zmieniamy status pokoju na "w_trakcie"
+            update(ref(db), updates);// Zapisujemy zmiany w bazie danych za jednym zamachem
         }
     });
 });

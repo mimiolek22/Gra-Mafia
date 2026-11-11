@@ -161,7 +161,7 @@
         <br>
         <p style="font-weight: bold;">Status: <span id="status" style="color: blue;">Oczekuje...</span></p> <!--id do zmiany statusu-->
     </div>
-
+    <!--// --- EKRAN POKOJU GRY --- //-->
     <div id="lobbyScreen" style="display: none;">
         <!--pudełko 2 na lobby na początku nie widoczne-->
         <h2>Pokój: <span id="displayRoomCode" style="color: red;"></span></h2>
@@ -171,6 +171,17 @@
 
         <br>
         <button id="btnStartGame" style="display: none;">Rozpocznij Gre!</button>   <!-- Przycisk widoczny TYLKO dla Hosta-->
+    </div>
+
+    <!--// --- EKRAN GRY --- //-->
+    <div id="gameScreen" style="display: none;">
+        <h2>Twój ekran gry</h2>
+        <h3 id="myRoleTitle" style="color: red;"></h3>
+        <p id="myRoleDesc" style="font-weight: bold;"></p>
+
+        <hr>
+        <h3>Gracze w grze:</h3>
+        <ul id="gamePlayersList"></ul>
     </div>
 
     <!--// --- SKRYPT JS --- //-->

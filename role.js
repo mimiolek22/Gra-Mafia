@@ -3,78 +3,66 @@ export class Rola {
     constructor(nazwa, druzyna, opis) {
         this.nazwa = nazwa;       // np. "Lekarz"
         this.druzyna = druzyna;   // np. "miasto", "mafia"
-        this.opis = opis;         // Wiadomoœæ powitalna i instrukcja dla gracza
-    }
-
-    wykonajAkcjeNocna() {// Domyœlna akcja nocna (nadpisywana przez konkretne role)
-        return null;
+        this.opis = opis;         // Wiadomoœæ powitalna i opis roli dla gracza
     }
 }
-
-//KONKRETNE ROLE//
+//KLASY POCHODNE//ROLE SPECJALNE//
+export class RolaMafii extends Rola {
+    constructor(nazwa, opis) {
+        // Ka¿da rola dziedzicz¹ca po RolaMafii automatycznie trafia do dru¿yny "mafia"
+        super(nazwa, "mafia", opis);
+    }
+}
+export class RolaSpecjalna extends Rola {
+    constructor(nazwa, opis) {
+        // Ka¿da rola specjalna miasta automatycznie trafia do dru¿yny "miasto"
+        super(nazwa, "miasto", opis);
+    }
+}
+//KLASY POCHODNE//KONKRETNE ROLÊ//
 export class Obywatel extends Rola {
     constructor() {
-        // Wywo³ujemy konstruktor rodzica z konkretnymi danymi
-        super("Obywatel", "miasto", "W nocy spisz, a w dzien szukasz mafii!");
+        super("Obywatel", "miasto", "W nocy œpisz, a w dzieñ szukasz mafii!");
     }
 }
-export class Mafia extends Rola {
+export class Mafia extends RolaMafii {
     constructor() {
-        super("Mafia", "mafia", "Co noc wybierasz jedn¹ osobe do eliminacji.");
-    }
-}
-export class Lekarz extends Rola {
-    constructor() {
-        super("Lekarz", "miasto", "Co noc mo¿esz uratowac jedna osobe przed smiercia.");
-    }
-}
-export class Detektyw extends Rola {
-    constructor() {
-        super("Detektyw", "miasto", "Co noc mo¿esz sprawdziæ podejrzana osobê i dowiedzieæ siê czy jest z mafii");
-    }
-}
-export class Terrorysta extends Rola {
-    constructor() {
-        super("Terrorysta", "miasto", "Gdy obywatele wwyzuca cie podczas glosowania mozesz wybrac osobe, ktora odpadnie z toba!");
-    }
-}
-export class B³azen extends Rola {
-    constructor() {
-        super("B³azen", "freeluncer", "Twoim zadaniem jest  zostac wyglosowanym na obradach miasta. Wtedy wygrywasz gre!");
+        super("Mafia", "Co noc wybierasz jedn¹ osobê do eliminacji.");
     }
 }
 // --- REJESTR RÓL - s³ownik ³¹cz¹cy tekst z bazy z Klas¹//// Jak dodasz now¹ rolê, dopisujesz j¹ tylko tutaj
 export const RejestrRol = {
     "mafia": Mafia,
-    "lekarz": Lekarz,
     "obywatel": Obywatel,
-    "detektyw": Detektyw,
-    "terrorysta": Terrorysta,
-    "b³azen": B³azen,
 };
 
-// --- KONFIGURACJA ODBLOKOWYWANIA RÓL SPECJALNYCH --- //
-const ROLE_SPECJALNE = [
-    { rola: "lekarz", minGraczy: 8 },
-    { rola: "detektyw", minGraczy: 8 },
-    { rola: "terrorysta", minGraczy: 8 },
-    { rola: "b³azen", minGraczy: 9 }, 
-];
+// --- S£OWNIK PUL RÓL DLA KONKRETNEJ LICZBY GRACZY --- //
+export const PULE_ROL = {
+    // Pula testowa 
+    3: ["mafia", "obywatel", "obywatel"],
 
-// --- DYNAMICZNY GENERATOR TALII RÓL --- //
+    // Docelowe pule gry 
+    /*8: ["mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel"],
+    9: ["mafia", "mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel"],
+    10: ["mafia", "mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel", "obywatel"]*/
+    
+};
+
+// --- FUNKCJA POBIERAJ¥CA PULÊ Z KONFIGURACJI --- //
 export function pobierzTalieRol(liczbaGraczy) {
-    const talia = [];
-    const liczbaMafii = Math.floor((liczbaGraczy + 1) / 3); //liczba Mafii ze wzoru: 3n-1, 3n, 3n+1
-    for (let i = 0; i < liczbaMafii; i++) {
-        talia.push("mafia");
+    // 1. Sprawdzamy, czy w s³owniku istnieje pula dla dok³adnej liczby graczy
+    if (!PULE_ROL[liczbaGraczy]) {
+        return null; // Zwracamy null, jeœli dla tej liczby osób nie ma jeszcze uk³adu
     }
-    ROLE_SPECJALNE.forEach(wpis => { //automatyczne dodawanie ról specjalnych spe³niaj¹cych próg graczy
-        if (liczbaGraczy >= wpis.minGraczy) {
-            talia.push(wpis.rola);
-        }
-    });
-    while (talia.length < liczbaGraczy) {//uzupe³nienie reszty miejsc niewinnymi Obywatelami
+
+    // 2. Tworzymy kopiê tablicy, aby tasowanie nie zepsu³o orygina³u w konfiguracji
+    const talia = [...PULE_ROL[liczbaGraczy]];
+
+    // 3. Zabezpieczenie: jeœli wpiszesz w puli tylko role specjalne (np. 4 role dla 8 graczy),
+    // pêtla automatycznie dope³ni resztê miejsc zwyk³ymi Obywatelami
+    while (talia.length < liczbaGraczy) {
         talia.push("obywatel");
     }
+
     return talia;
-}
+} }

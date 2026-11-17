@@ -2,7 +2,7 @@
 //initializeApp() - funkcja inicjalizujaca polaczenie z baza danych firebase
 import { getDatabase, ref, set, get, child, remove, onDisconnect, onValue, update } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 //RejestrRole - pobierał tylko nasz nowy słownik z rolami a nie wszytkie role
-import { RejestrRol, pobierzTalieRol } from './role.js';
+import { RejestrRol, pobierzTalieRol, PULE_ROL } from './role.js';
 /*//getDatabase() - funkcja pozwalajaca na polaczenie z baza danych
 //ref (reference) – tworzy ścieżkę/adres do konkretnego miejsca w bazie
 //set – funkcja, która wysyła paczkę danych pod wskazany adres.
@@ -79,8 +79,6 @@ function showLobby(roomCode, isHost) {
             }
         } else {
             // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
-            // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
-            // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
             const roomData = snapshot.val();
             if (roomData.stan_gry === "w_trakcie") {
                 const myRoleString = roomData.gracze[myNick]?.rola;
@@ -89,13 +87,56 @@ function showLobby(roomCode, isHost) {
                     const KlasaRoli = RejestrRol[myRoleString] || RejestrRol["obywatel"];
                     let mojaRolaObiekt = new KlasaRoli();
 
-                    // --- PRZEŁĄCZANIE WIDOKU (SPA) --- //
+                    // Przełączamy widok z Lobby na Ekran Gry
                     document.getElementById("lobbyScreen").style.display = "none";
                     document.getElementById("gameScreen").style.display = "block";
 
-                    // Wyświetlamy dane o roli na nowym ekranie gry
+                    // Wyświetlamy dane o roli
                     document.getElementById("myRoleTitle").innerText = "Jesteś: " + mojaRolaObiekt.nazwa.toUpperCase();
                     document.getElementById("myRoleDesc").innerText = mojaRolaObiekt.opis;
+
+                    // Pokazujemy przycisk pomijania fazy tylko Hostowi
+                    if (isHost) {
+                        document.getElementById("hostGameControls").style.display = "block";
+                    }
+
+                    // --- OBSŁUGA AKTUALNEJ FAZY I ZEGARA --- //
+                    const fazaKlucz = roomData.aktualna_faza;
+                    const koniecFazyTimestamp = roomData.koniec_fazy;
+
+                    if (fazaKlucz && FAZY_GRY[fazaKlucz]) {
+                        obecnaFazaKlucz = fazaKlucz;
+                        const daneFazy = FAZY_GRY[fazaKlucz];
+
+                        // Wypisujemy tytuł fazy i komunikat dla graczy
+                        document.getElementById("phaseTitle").innerText = daneFazy.tytul;
+                        document.getElementById("phaseAnnouncement").innerText = daneFazy.komunikat;
+
+                        // Resetujemy poprzedni zegar, żeby nie nakładały się na siebie
+                        if (timerInterval) clearInterval(timerInterval);
+
+                        // Funkcja przeliczająca i rysująca pozostały czas (MM:SS)
+                        const aktualizujZegar = () => {
+                            const pozostaloMs = koniecFazyTimestamp - Date.now();
+                            const pozostaloSekund = Math.max(0, Math.ceil(pozostaloMs / 1000));
+
+                            const minuty = String(Math.floor(pozostaloSekund / 60)).padStart(2, "0");
+                            const sekundy = String(pozostaloSekund % 60).padStart(2, "0");
+                            document.getElementById("phaseTimer").innerText = `${minuty}:${sekundy}`;
+
+                            // Gdy czas dobiegnie końca
+                            if (pozostaloSekund <= 0) {
+                                clearInterval(timerInterval);
+                                // Tylko Host wysyła do bazy sygnał przejścia do kolejnej fazy
+                                if (isHost) {
+                                    zmienFaze(roomCode, daneFazy.nastepna);
+                                }
+                            }
+                        };
+
+                        aktualizujZegar(); // Wywołujemy od razu, żeby nie czekać 1 sekundy na start
+                        timerInterval = setInterval(aktualizujZegar, 1000);
+                    }
                 }
             }
         }
@@ -106,6 +147,7 @@ function showLobby(roomCode, isHost) {
 document.getElementById("btnCreate").addEventListener("click", () => { //znajdz przycisk i czekaj na uzycie, gdy uzyty to wykonaj{ }
     const nick = document.getElementById("nickInput").value.trim(); //znajduje nik i ucina spaceje trimem
     myNick = nick;
+    isHost = true;
     if (nick === "") {//by był nick
         alert("Musisz podac swoj nick!");
         return;
@@ -135,7 +177,7 @@ document.getElementById("btnJoin").addEventListener("click", () => {
     const nick = document.getElementById("nickInput").value.trim();
     const roomCode = document.getElementById("roomCodeInput").value.trim();
     myNick = nick;
-
+    isHost = false;
     if (nick === "" || roomCode === "") {
         alert("Musisz podac swoj nick i kod pokoju!");
         return;
@@ -165,45 +207,98 @@ document.getElementById("btnJoin").addEventListener("click", () => {
 });
 
 // --- LOGIKA PRZYCISKU "ROZPOCZNIJ GRE" (HOST) --- //
-document.getElementById("btnStartGame").addEventListener("click", () => { //ucho słucha akcji
+document.getElementById("btnStartGame").addEventListener("click", () => {
     // Pobieramy kod pokoju z napisu na ekranie Hosta
-    const roomCode = document.getElementById("displayRoomCode").innerText;//czytamy kod który wyswietla sie w linijce w pokoju
+    const roomCode = document.getElementById("displayRoomCode").innerText;
 
     // Pobieramy jednorazowo z bazy listę graczy z tego pokoju
-    get(child(ref(db), `pokoje/${roomCode}/gracze`)).then((snapshot) => {//zapytanie (get), z prośbą o pobranie zawartości folderu gracze | laduja w zmiennej snapshot
+    get(child(ref(db), `pokoje/${roomCode}/gracze`)).then((snapshot) => {
         // Sprawdzamy czy folder z graczami istnieje w bazie
         if (snapshot.exists()) {
-            const playersObj = snapshot.val();//rozpakowanie danych
-            const playerNicks = Object.keys(playersObj);//wyciagamy niki i powstaje lista string
+            const playersObj = snapshot.val();
+            const playerNicks = Object.keys(playersObj);
 
-            // Sprawdzamy czy jest minimum 3 graczy do gry (wersja do testów)
-            if (playerNicks.length < 3) {
-                alert("Do rozpoczęcia gry potrzeba co najmniej 3 graczy!");
+            // Pobieramy pulę ról przypisaną do obecnej liczby graczy
+            const taliaRol = pobierzTalieRol(playerNicks.length);
+
+            // Jeśli dla tej liczby graczy nie ma zdefiniowanej puli w roles.js -> blokujemy start
+            if (!taliaRol) {
+                const dostepneLiczby = Object.keys(PULE_ROL).join(", ");
+                alert(`Brak puli ról dla ${playerNicks.length} graczy! Obsługiwana liczba graczy: ${dostepneLiczby}.`);
                 return;
             }
 
-            /* --- WERSJA DOCELOWA (odkomentuj po testach): ---
-            // Sprawdzamy czy jest minimum 8 graczy do gry w Mafię
-            if (playerNicks.length < 8) {
-                alert("Do rozpoczęcia gry potrzeba co najmniej 8 graczy!");
-                return;
-            }
-            */
-            const taliaRol = pobierzTalieRol(playerNicks.length); // Pobieramy z naszej puli dynamicznie wygenerowaną talię ról
-
-            for (let i = taliaRol.length - 1; i > 0; i--) {  // Mieszanie ról (Algorytm Fisher-Yates)
+            // Mieszanie ról (Algorytm Fisher-Yates)
+            for (let i = taliaRol.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [taliaRol[i], taliaRol[j]] = [taliaRol[j], taliaRol[i]];
             }
 
-            const updates = {};// Przygotowujemy paczkę zmian (updates) do wysłania do bazy
+            // Przygotowujemy paczkę zmian (updates) do wysłania do bazy
+            const updates = {};
 
-            playerNicks.forEach((nick, index) => {// Przydzielanie wymieszanych ról graczom po kolei
+            // Przydzielanie wymieszanych ról graczom po kolei
+            playerNicks.forEach((nick, index) => {
                 updates[`pokoje/${roomCode}/gracze/${nick}/rola`] = taliaRol[index];
             });
 
-            updates[`pokoje/${roomCode}/stan_gry`] = "w_trakcie"; // Zmieniamy status pokoju na "w_trakcie"
-            update(ref(db), updates);// Zapisujemy zmiany w bazie danych za jednym zamachem
+            // Zmieniamy status pokoju na "w_trakcie" i odpalamy pierwszą fazę (Noc - Mafia)
+            const pierwszaFaza = FAZY_GRY["noc_mafia"];
+            updates[`pokoje/${roomCode}/stan_gry`] = "w_trakcie";
+            updates[`pokoje/${roomCode}/aktualna_faza`] = "noc_mafia";
+            updates[`pokoje/${roomCode}/koniec_fazy`] = Date.now() + (pierwszaFaza.czasSekundy * 1000);
+
+            // Zapisujemy zmiany w bazie danych za jednym zamachem
+            update(ref(db), updates);
         }
     });
 });
+
+// --- FUNKCJA PRZEŁĄCZAJĄCA FAZĘ W BAZIE (tylko Host) --- //
+function zmienFaze(roomCode, kluczNowejFazy) {
+    const daneFazy = FAZY_GRY[kluczNowejFazy];
+    if (!daneFazy) return;
+
+    update(ref(db, `pokoje/${roomCode}`), {
+        aktualna_faza: kluczNowejFazy,
+        koniec_fazy: Date.now() + (daneFazy.czasSekundy * 1000)
+    });
+}
+
+// --- PRZYCISK POMIJANIA FAZY PRZEZ HOSTA --- //
+document.getElementById("btnSkipPhase").addEventListener("click", () => {
+    if (!isHost || !obecnaFazaKlucz) return;
+
+    const roomCode = document.getElementById("displayRoomCode").innerText;
+    const nastepnaFaza = FAZY_GRY[obecnaFazaKlucz].nastepna;
+
+    zmienFaze(roomCode, nastepnaFaza);
+});
+
+// --- KONFIGURACJA FAZ GRY  --- //
+const FAZY_GRY = {
+    "noc_mafia": {
+        tytul: "NOC — Głosowanie Mafii",
+        komunikat: "Miasto śpi. Mafia budzi się i naradza, kogo wyeliminować...",
+        czasSekundy: 100, 
+        nastepna: "noc_specjalne"
+    },
+    "noc_specjalne": {
+        tytul: "NOC — Ruch Ról Specjalnych",
+        komunikat: "Mafia zasypia. Budzą się role specjalne i wykonują swoje akcje...",
+        czasSekundy: 100, 
+        nastepna: "dzien_dyskusja"
+    },
+    "dzien_dyskusja": {
+        tytul: "DZIEŃ — Dyskusja Miasta",
+        komunikat: "Miasto się budzi! Macie 5 minut na dyskusję i znalezienie mafii.",
+        czasSekundy: 600, 
+        nastepna: "dzien_glosowanie"
+    },
+    "dzien_glosowanie": {
+        tytul: "DZIEŃ — Głosowanie Obywateli",
+        komunikat: "Czas na sąd! Obywatele głosują, kto opuści miasto.",
+        czasSekundy: 100, 
+        nastepna: "noc_mafia" // Po głosowaniu cykl wraca do Nocy
+    }
+};

@@ -86,6 +86,7 @@ function showLobby(roomCode, isHost) {
             // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
             const roomData = snapshot.val();
             aktualneDanePokoju = roomData;
+
             if (roomData.stan_gry === "w_trakcie") {
                 const myRoleString = roomData.gracze[myNick]?.rola;
 
@@ -98,11 +99,6 @@ function showLobby(roomCode, isHost) {
                     document.getElementById("gameScreen").style.display = "block";
 
                     // Wyświetlamy dane o roli (kolor i rozmiar bierze z CSS)
-                    document.getElementById("myRoleTitle").innerText = "Jesteś: " + mojaRolaObiekt.nazwa.toUpperCase();
-                    document.getElementById("myRoleDesc").innerText = mojaRolaObiekt.opis;
-
-                    // --- RYSOWANIE LISTY GRACZY W TRAKCIE FAZY --- //
-                    // Wyświetlamy dane o roli
                     document.getElementById("myRoleTitle").innerText = "Jesteś: " + mojaRolaObiekt.nazwa.toUpperCase();
                     document.getElementById("myRoleDesc").innerText = mojaRolaObiekt.opis;
 
@@ -176,7 +172,6 @@ function showLobby(roomCode, isHost) {
                     }
 
                     // --- OBSŁUGA AKTUALNEJ FAZY I ZEGARA --- //
-                    const fazaKlucz = roomData.aktualna_faza;
                     const koniecFazyTimestamp = roomData.koniec_fazy;
 
                     if (fazaKlucz && FAZY_GRY[fazaKlucz]) {
@@ -204,7 +199,8 @@ function showLobby(roomCode, isHost) {
                             if (pozostaloSekund <= 0) {
                                 clearInterval(timerInterval);
                                 // Tylko Host wysyła do bazy sygnał przejścia do kolejnej fazy
-                                if (isHost) {
+                                if (isHost && !trwaZmianaFazy) {
+                                    trwaZmianaFazy = true;
                                     zmienFaze(roomCode, daneFazy.nastepna);
                                 }
                             }
@@ -212,8 +208,6 @@ function showLobby(roomCode, isHost) {
 
                         aktualizujZegar(); // Wywołujemy od razu, żeby nie czekać 1 sekundy na start
                         timerInterval = setInterval(aktualizujZegar, 1000);
-
-                        if (isHost && !trwaZmianaFazy) { trwaZmianaFazy = true; zmienFaze(roomCode, daneFazy.nastepna); }
                     }
                 }
             }

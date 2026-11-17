@@ -32,6 +32,7 @@ let timerInterval = null; // przechowuje aktywny zegar odliczajacy czas
 let obecnaFazaKlucz = ""; // przechowuje nazwe aktualnej fazy gry
 let aktualneDanePokoju = null; // Przechowuje aktualny stan pokoju z bazy (m.in. głosy)
 let trwaZmianaFazy = false;    // Zabezpieczenie przed podwójnym przeliczeniem głosów
+let oczekujacyCelGlosu = null; // Przechowuje nick gracza przed kliknięciem "Zatwierdź głos"
 
 //---TU FRAGMENT GDZIE PRZECHODZIMY DO LOBBY CZYLI UKRYWAMY LOGOWANIE--//
 function showLobby(roomCode, isHost) {
@@ -116,6 +117,9 @@ function showLobby(roomCode, isHost) {
 
                     if (roomData.gracze) {
                         for (const nick in roomData.gracze) {
+                            if (!mojaRolaObiekt.czyMozeGlosowac(fazaKlucz, mojStanZywy)) {
+                                zamknijOknoPotwierdzenia();
+                            }
                             const gracz = roomData.gracze[nick];
                             const czyCelZywy = gracz.stan === "zywy";
 
@@ -156,7 +160,7 @@ function showLobby(roomCode, isHost) {
                                 }
 
                                 btn.addEventListener("click", () => {
-                                    oddajGlos(roomCode, nick);
+                                    otworzOknoPotwierdzenia(nick);
                                 });
 
                                 li.appendChild(btn);
@@ -335,6 +339,30 @@ document.getElementById("btnStartGame").addEventListener("click", () => {
 function oddajGlos(roomCode, celNick) {
     set(ref(db, `pokoje/${roomCode}/glosy/${myNick}`), celNick);
 }
+
+// --- OBSŁUGA OKNA POTWIERDZENIA GŁOSU --- //
+function otworzOknoPotwierdzenia(celNick) {
+    oczekujacyCelGlosu = celNick;
+    document.getElementById("confirmTargetName").innerText = celNick;
+    document.getElementById("confirmVoteModal").style.display = "flex";
+}
+function zamknijOknoPotwierdzenia() {
+    oczekujacyCelGlosu = null;
+    document.getElementById("confirmVoteModal").style.display = "none";
+}
+
+document.getElementById("btnConfirmVote").addEventListener("click", () => {
+    if (!oczekujacyCelGlosu) return;
+    const roomCode = document.getElementById("displayRoomCode").innerText;
+
+    // Dopiero po kliknięciu "Zatwierdź głos" zapisujemy wybór w bazie (wtedy widzą go inni)
+    oddajGlos(roomCode, oczekujacyCelGlosu);
+    zamknijOknoPotwierdzenia();
+});
+
+document.getElementById("btnCancelVote").addEventListener("click", () => {
+    zamknijOknoPotwierdzenia();
+});
 
 // --- ALGORYTM ZLICZAJĄCY GŁOSY (Zwraca nick ofiary lub null przy remisie) --- //
 function wylonOfiare(glosyObj, graczeObj) {

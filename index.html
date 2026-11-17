@@ -136,69 +136,224 @@
             font-weight: bold;
             text-shadow: 0 0 5px rgba(100, 181, 246, 0.3);
         }
-        #myRoleTitle {
+        /* Główny panel gry - odcina tekst od tła */
+        .game-container {
+            background-color: rgba(15, 15, 15, 0.94);
             color: #ffffff;
-            font-size: 1.5em;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 550px;
+            margin: 20px auto;
+            border: 1px solid #444;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.85);
+            text-align: center;
+        }
+
+        /* Górny panel fazy */
+        .phase-box {
+            background-color: #1e1e1e;
+            border: 2px solid #b30000;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 18px;
+        }
+
+        .phase-title {
+            color: #ffcc00;
+            margin: 0 0 8px 0;
+            font-size: 1.4em;
+        }
+
+        .phase-desc {
+            color: #e6e6e6;
+            margin: 0 0 10px 0;
+            font-size: 1em;
+        }
+
+        /* Wyraźny zegar */
+        .phase-timer {
+            display: inline-block;
+            background-color: #111;
+            color: #ff5252;
+            font-size: 1.8em;
+            font-weight: bold;
+            padding: 5px 16px;
+            border-radius: 6px;
+            border: 1px solid #444;
             margin: 5px 0;
         }
 
-        #gamePlayersList li {
-            padding: 6px 10px;
-            border-bottom: 1px solid #333;
-            color: #ffffff;
-        }
-        /* Układ pojedynczego wiersza na liście graczy */
-        #gamePlayersList li {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 10px;
-            border-bottom: 1px solid #333;
-            color: #ffffff;
+        .result-info {
+            color: #ff9999;
+            font-weight: bold;
+            margin: 8px 0 0 0;
         }
 
-            /* Wygląd gracza wyeliminowanego */
-            #gamePlayersList li.martwy {
-                color: #777777;
-                text-decoration: line-through;
-            }
-
-        /* Znacznik pokazujący na kogo głosuje dany gracz */
-        .vote-badge {
-            margin-left: 8px;
-            font-size: 0.85em;
-            color: #ffcc00;
-            background-color: rgba(255, 204, 0, 0.15);
-            padding: 2px 6px;
-            border-radius: 4px;
-        }
-
-        /* Przycisk głosowania */
-        .btn-vote {
-            background-color: #444;
+        .btn-skip {
+            width: auto !important;
+            background-color: #990000;
             color: #ffffff;
-            border: 1px solid #666;
-            padding: 5px 12px;
-            border-radius: 4px;
+            border: 1px solid #ff4d4d;
+            padding: 8px 18px;
+            margin-top: 10px;
+            border-radius: 5px;
             cursor: pointer;
             font-weight: bold;
         }
 
-            .btn-vote:hover {
-                background-color: #666;
+        /* Sekcja roli */
+        .role-box {
+            background-color: #1a1a1a;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            margin-bottom: 18px;
+        }
+
+        .role-label {
+            color: #aaaaaa;
+            font-size: 0.9em;
+            text-transform: uppercase;
+        }
+
+        .role-title {
+            color: #ffffff;
+            font-size: 1.5em;
+            margin: 4px 0;
+        }
+
+        .role-desc {
+            color: #cccccc;
+            margin: 4px 0 0 0;
+        }
+
+        /* Czytelna lista graczy */
+        .players-header {
+            color: #ffcc00;
+            text-align: left;
+            margin: 0 0 10px 0;
+        }
+
+        .players-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+            .players-list li {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+                background-color: #222222;
+                padding: 10px 14px;
+                margin-bottom: 8px;
+                border-radius: 6px;
+                border: 1px solid #3a3a3a;
+                color: #ffffff;
+                text-align: left;
             }
 
-            /* Przycisk, gdy aktualnie głosujesz na tę osobę */
+                .players-list li.martwy {
+                    background-color: #161616;
+                    color: #666666;
+                    text-decoration: line-through;
+                    border-color: #262626;
+                }
+
+        /* Znacznik jawnego głosu */
+        .vote-badge {
+            display: inline-block;
+            margin-left: 8px;
+            font-size: 0.85em;
+            color: #111111;
+            background-color: #ffcc00;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        /* Kompaktowy przycisk głosowania (nadpisuje globalne width: 100%) */
+        .btn-vote {
+            width: auto !important;
+            flex-shrink: 0;
+            background-color: #3a3a3a;
+            color: #ffffff;
+            border: 1px solid #666;
+            padding: 7px 14px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+            .btn-vote:hover {
+                background-color: #555555;
+            }
+
             .btn-vote.wybrany {
                 background-color: #b30000;
                 border-color: #ff4d4d;
             }
 
-        /* Komunikat o wyniku ostatniego głosowania */
-        .result-info {
-            color: #ff9999;
+        /* Okno potwierdzenia głosu (Modal) */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-box {
+            background-color: #1f1f1f;
+            color: #ffffff;
+            border: 2px solid #b30000;
+            border-radius: 10px;
+            padding: 22px;
+            max-width: 360px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.95);
+        }
+
+            .modal-box h3 {
+                color: #ffcc00;
+                margin-top: 0;
+            }
+
+        .modal-actions {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .btn-confirm {
+            width: auto !important;
+            background-color: #b30000;
+            color: #ffffff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 5px;
+            cursor: pointer;
             font-weight: bold;
-            margin: 8px 0;
+        }
+
+        .btn-cancel {
+            width: auto !important;
+            background-color: #444444;
+            color: #ffffff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 5px;
+            cursor: pointer;
         }
     </style>
 
@@ -237,37 +392,44 @@
         <button id="btnStartGame" style="display: none;">Rozpocznij Gre!</button>   <!-- Przycisk widoczny TYLKO dla Hosta-->
     </div>
 
-    <!--// --- EKRAN GRY --- //-->
-    <div id="gameScreen" style="display: none;">
+    <!-- --- EKRAN WŁAŚCIWEJ ROZGRYWKI --- -->
+    <div id="gameScreen" class="game-container" style="display: none;">
 
-        <!--  Panel aktualnej fazy i licznika -->
-        <div id="phaseBox" style="border: 2px solid #333; padding: 15px; margin-bottom: 15px;">
-            <h2 id="phaseTitle">Ładowanie fazy...</h2>
-            <p id="phaseAnnouncement" style="font-size: 1.1em;"></p>
+        <!-- Panel aktualnej fazy i zegara -->
+        <div id="phaseBox" class="phase-box">
+            <h2 id="phaseTitle" class="phase-title">Ładowanie fazy...</h2>
+            <p id="phaseAnnouncement" class="phase-desc"></p>
+            <div id="phaseTimer" class="phase-timer">00:00</div>
             <p id="lastResultInfo" class="result-info"></p>
-            <h3 id="phaseTimer" style="color: darkred; font-size: 1.5em;">00:00</h3>
 
             <!-- Panel sterowania widoczny tylko dla Hosta -->
-            <div id="hostGameControls" style="display: none; margin-top: 10px;">
-                <button id="btnSkipPhase">Pomiń fazę (Host)</button>
+            <div id="hostGameControls" style="display: none;">
+                <button id="btnSkipPhase" class="btn-skip">Pomiń fazę (Host)</button>
             </div>
         </div>
-        <h2 style="color: #cccccc; font-size: 1.2em;">Twoja rola:</h2>
-        
-        <p id="myRoleDesc" style="color: #e0e0e0; font-weight: bold;"></p>
 
-        <hr style="border-color: #444; margin: 20px 0;">
+        <!-- Informacja o roli gracza -->
+        <div class="role-box">
+            <span class="role-label">Twoja rola:</span>
+            <h3 id="myRoleTitle" class="role-title"></h3>
+            <p id="myRoleDesc" class="role-desc"></p>
+        </div>
 
-        <h3 style="color: #ffcc00;">Gracze w grze:</h3>
-        <ul id="gamePlayersList" style="list-style-type: none; padding: 0; font-size: 1.1em; line-height: 1.8;"></ul>
-        
-        <h2>Twój ekran gry</h2>
-        <h3 id="myRoleTitle" style="color: red;"></h3>
-        <p id="myRoleDesc" style="font-weight: bold;"></p>
+        <!-- Lista graczy i głosowanie -->
+        <h3 class="players-header">Gracze w grze:</h3>
+        <ul id="gamePlayersList" class="players-list"></ul>
+    </div>
 
-        <hr>
-        <h3>Gracze w grze:</h3>
-        <ul id="gamePlayersList"></ul>
+    <!-- --- OKNO POTWIERDZENIA GŁOSU --- -->
+    <div id="confirmVoteModal" class="modal-overlay" style="display: none;">
+        <div class="modal-box">
+            <h3>Zatwierdź swój głos</h3>
+            <p>Czy na pewno chcesz zagłosować na: <strong id="confirmTargetName"></strong>?</p>
+            <div class="modal-actions">
+                <button id="btnConfirmVote" class="btn-confirm">Zatwierdź głos</button>
+                <button id="btnCancelVote" class="btn-cancel">Anuluj</button>
+            </div>
+        </div>
     </div>
 
     <!--// --- SKRYPT JS --- //-->

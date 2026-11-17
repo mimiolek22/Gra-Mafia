@@ -27,6 +27,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);//app-zmienna uruchamiajaca polaczenie z silnikiem firebase
 const db = getDatabase(app); //db - zmienna przechowujaca polaczenie z baza danych
 let myNick = ""; //zmienna pozwalajaca odgrzebac roll po  naszym nicku
+let isHost = false; // zapamietuje czy gracz jest Hostem
+let timerInterval = null; // przechowuje aktywny zegar odliczajacy czas
+let obecnaFazaKlucz = ""; // przechowuje nazwe aktualnej fazy gry
 
 //---TU FRAGMENT GDZIE PRZECHODZIMY DO LOBBY CZYLI UKRYWAMY LOGOWANIE--//
 function showLobby(roomCode, isHost) {

@@ -65,4 +65,4 @@ export function pobierzTalieRol(liczbaGraczy) {
     }
 
     return talia;
-} }
+}

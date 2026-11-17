@@ -5,12 +5,51 @@ export class Rola {
         this.druzyna = druzyna;   // np. "miasto", "mafia"
         this.opis = opis;         // Wiadomoœæ powitalna i opis roli dla gracza
     }
+    // 1. Czy gracz o tej roli ma prawo oddaæ g³os w obecnej fazie?
+    czyMozeGlosowac(faza, czyZywy) {
+        if (!czyZywy) return false; // Martwi nie g³osuj¹
+        return faza === "dzien_glosowanie";
+    }
+
+    // 2. Czy dany cel na liœcie jest poprawny do zag³osowania?
+    czyMozeGlosowacNa(faza, mojNick, celNick, czyCelZywy) {
+        if (!czyCelZywy) return false;       // Nie g³osujemy na martwych
+        if (mojNick === celNick) return false; // Blokada g³osowania na samego siebie
+        return this.czyMozeGlosowac(faza, true);
+    }
+
+    // 3. Tekst wyœwietlany na przycisku obok gracza
+    tekstPrzyciskuGlosu(faza) {
+        return "G³osuj";
+    }
+
+    // 4. Czy gracz widzi na bie¿¹co, kto na kogo g³osuje w tej fazie?
+    czyWidziGlosy(faza) {
+        return faza === "dzien_glosowanie"; // W dzieñ g³osy s¹ jawne dla wszystkich
+    }
 }
 //KLASY POCHODNE//ROLE SPECJALNE//
 export class RolaMafii extends Rola {
     constructor(nazwa, opis) {
         // Ka¿da rola dziedzicz¹ca po RolaMafii automatycznie trafia do dru¿yny "mafia"
         super(nazwa, "mafia", opis);
+    }
+    // Mafia g³osuje zarówno w dzieñ (jak ka¿dy), jak i w nocy na eliminacjê
+    czyMozeGlosowac(faza, czyZywy) {
+        if (!czyZywy) return false;
+        if (faza === "noc_mafia") return true;
+        return super.czyMozeGlosowac(faza, czyZywy);
+    }
+
+    tekstPrzyciskuGlosu(faza) {
+        if (faza === "noc_mafia") return "Wyeliminuj";
+        return super.tekstPrzyciskuGlosu(faza);
+    }
+
+    // W nocy Mafia widzi g³osy swoich wspólników, w dzieñ widzi jawne g³osy miasta
+    czyWidziGlosy(faza) {
+        if (faza === "noc_mafia") return true;
+        return super.czyWidziGlosy(faza);
     }
 }
 export class RolaSpecjalna extends Rola {

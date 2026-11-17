@@ -30,6 +30,8 @@ let myNick = ""; //zmienna pozwalajaca odgrzebac roll po  naszym nicku
 let isHost = false; // zapamietuje czy gracz jest Hostem
 let timerInterval = null; // przechowuje aktywny zegar odliczajacy czas
 let obecnaFazaKlucz = ""; // przechowuje nazwe aktualnej fazy gry
+let aktualneDanePokoju = null; // Przechowuje aktualny stan pokoju z bazy (m.in. głosy)
+let trwaZmianaFazy = false;    // Zabezpieczenie przed podwójnym przeliczeniem głosów
 
 //---TU FRAGMENT GDZIE PRZECHODZIMY DO LOBBY CZYLI UKRYWAMY LOGOWANIE--//
 function showLobby(roomCode, isHost) {
@@ -83,6 +85,7 @@ function showLobby(roomCode, isHost) {
         } else {
             // Pokój istnieje — sprawdzamy czy Host kliknął "Rozpocznij Gre"
             const roomData = snapshot.val();
+            aktualneDanePokoju = roomData;
             if (roomData.stan_gry === "w_trakcie") {
                 const myRoleString = roomData.gracze[myNick]?.rola;
 
@@ -94,9 +97,78 @@ function showLobby(roomCode, isHost) {
                     document.getElementById("lobbyScreen").style.display = "none";
                     document.getElementById("gameScreen").style.display = "block";
 
+                    // Wyświetlamy dane o roli (kolor i rozmiar bierze z CSS)
+                    document.getElementById("myRoleTitle").innerText = "Jesteś: " + mojaRolaObiekt.nazwa.toUpperCase();
+                    document.getElementById("myRoleDesc").innerText = mojaRolaObiekt.opis;
+
+                    // --- RYSOWANIE LISTY GRACZY W TRAKCIE FAZY --- //
                     // Wyświetlamy dane o roli
                     document.getElementById("myRoleTitle").innerText = "Jesteś: " + mojaRolaObiekt.nazwa.toUpperCase();
                     document.getElementById("myRoleDesc").innerText = mojaRolaObiekt.opis;
+
+                    // Wyświetlamy komunikat z wynikiem poprzedniego głosowania (jeśli istnieje)
+                    document.getElementById("lastResultInfo").innerText = roomData.ostatni_wynik || "";
+
+                    // --- RYSOWANIE LISTY GRACZY I PRZYCISKÓW GŁOSOWANIA --- //
+                    const gameList = document.getElementById("gamePlayersList");
+                    gameList.innerHTML = "";
+
+                    const fazaKlucz = roomData.aktualna_faza;
+                    const glosy = roomData.glosy || {};
+                    const mojStanZywy = roomData.gracze[myNick]?.stan === "zywy";
+                    const widzeGlosy = mojaRolaObiekt.czyWidziGlosy(fazaKlucz);
+
+                    if (roomData.gracze) {
+                        for (const nick in roomData.gracze) {
+                            const gracz = roomData.gracze[nick];
+                            const czyCelZywy = gracz.stan === "zywy";
+
+                            const li = document.createElement("li");
+                            if (!czyCelZywy) {
+                                li.classList.add("martwy");
+                            }
+
+                            // Lewa strona wiersza: Nick + status + na kogo głosuje
+                            const infoSpan = document.createElement("span");
+                            const czyToJa = (nick === myNick) ? " (Ty)" : "";
+                            const statusTekst = czyCelZywy ? "" : " 💀";
+                            infoSpan.innerText = `• ${nick}${czyToJa}${statusTekst}`;
+
+                            // Jeśli w tej fazie rola gracza widzi głosy i ten gracz oddał głos
+                            if (czyCelZywy && widzeGlosy && glosy[nick]) {
+                                const voteBadge = document.createElement("span");
+                                voteBadge.classList.add("vote-badge");
+                                voteBadge.innerText = `głosuje na: ${glosy[nick]}`;
+                                infoSpan.appendChild(voteBadge);
+                            }
+
+                            li.appendChild(infoSpan);
+
+                            // Prawa strona wiersza: Przycisk głosowania (decyduje obiekt Rola)
+                            if (mojaRolaObiekt.czyMozeGlosowac(fazaKlucz, mojStanZywy) &&
+                                mojaRolaObiekt.czyMozeGlosowacNa(fazaKlucz, myNick, nick, czyCelZywy)) {
+
+                                const btn = document.createElement("button");
+                                btn.classList.add("btn-vote");
+
+                                const czyWybrany = (glosy[myNick] === nick);
+                                if (czyWybrany) {
+                                    btn.classList.add("wybrany");
+                                    btn.innerText = "Wybrano ✓";
+                                } else {
+                                    btn.innerText = mojaRolaObiekt.tekstPrzyciskuGlosu(fazaKlucz);
+                                }
+
+                                btn.addEventListener("click", () => {
+                                    oddajGlos(roomCode, nick);
+                                });
+
+                                li.appendChild(btn);
+                            }
+
+                            gameList.appendChild(li);
+                        }
+                    }
 
                     // Pokazujemy przycisk pomijania fazy tylko Hostowi
                     if (isHost) {
@@ -109,6 +181,7 @@ function showLobby(roomCode, isHost) {
 
                     if (fazaKlucz && FAZY_GRY[fazaKlucz]) {
                         obecnaFazaKlucz = fazaKlucz;
+                        trwaZmianaFazy = false;
                         const daneFazy = FAZY_GRY[fazaKlucz];
 
                         // Wypisujemy tytuł fazy i komunikat dla graczy
@@ -139,6 +212,8 @@ function showLobby(roomCode, isHost) {
 
                         aktualizujZegar(); // Wywołujemy od razu, żeby nie czekać 1 sekundy na start
                         timerInterval = setInterval(aktualizujZegar, 1000);
+
+                        if (isHost && !trwaZmianaFazy) { trwaZmianaFazy = true; zmienFaze(roomCode, daneFazy.nastepna); }
                     }
                 }
             }
@@ -227,7 +302,7 @@ document.getElementById("btnStartGame").addEventListener("click", () => {
             // Jeśli dla tej liczby graczy nie ma zdefiniowanej puli w roles.js -> blokujemy start
             if (!taliaRol) {
                 const dostepneLiczby = Object.keys(PULE_ROL).join(", ");
-                alert(`Brak puli ról dla ${playerNicks.length} graczy! Obsługiwana liczba graczy: ${dostepneLiczby}.`);
+                alert(`Brak puli rol dla ${playerNicks.length} graczy! Obslugiwana liczba graczy: ${dostepneLiczby}.`);
                 return;
             }
 
@@ -251,6 +326,10 @@ document.getElementById("btnStartGame").addEventListener("click", () => {
             updates[`pokoje/${roomCode}/aktualna_faza`] = "noc_mafia";
             updates[`pokoje/${roomCode}/koniec_fazy`] = Date.now() + (pierwszaFaza.czasSekundy * 1000);
 
+            // Resetujemy głosy i ostatni wynik, aby nie było pozostałości z poprzednich gier
+            updates[`pokoje/${roomCode}/glosy`] = null;
+            updates[`pokoje/${roomCode}/ostatni_wynik`] = "";
+
             // Zapisujemy zmiany w bazie danych za jednym zamachem
             update(ref(db), updates);
         }
@@ -258,14 +337,67 @@ document.getElementById("btnStartGame").addEventListener("click", () => {
 });
 
 // --- FUNKCJA PRZEŁĄCZAJĄCA FAZĘ W BAZIE (tylko Host) --- //
-function zmienFaze(roomCode, kluczNowejFazy) {
-    const daneFazy = FAZY_GRY[kluczNowejFazy];
-    if (!daneFazy) return;
+// --- ZAPIS GŁOSU GRACZA W BAZIE --- //
+function oddajGlos(roomCode, celNick) {
+    set(ref(db, `pokoje/${roomCode}/glosy/${myNick}`), celNick);
+}
 
-    update(ref(db, `pokoje/${roomCode}`), {
-        aktualna_faza: kluczNowejFazy,
-        koniec_fazy: Date.now() + (daneFazy.czasSekundy * 1000)
-    });
+// --- ALGORYTM ZLICZAJĄCY GŁOSY (Zwraca nick ofiary lub null przy remisie) --- //
+function wylonOfiare(glosyObj, graczeObj) {
+    if (!glosyObj) return null;
+
+    const licznik = {};
+    for (const glosujacy in glosyObj) {
+        // Uwzględniamy tylko głosy oddane przez żywych graczy
+        if (graczeObj?.[glosujacy]?.stan === "zywy") {
+            const cel = glosyObj[glosujacy];
+            licznik[cel] = (licznik[cel] || 0) + 1;
+        }
+    }
+
+    let maxGlosow = 0;
+    let kandydat = null;
+    let remis = false;
+
+    for (const [nick, ile] of Object.entries(licznik)) {
+        if (ile > maxGlosow) {
+            maxGlosow = ile;
+            kandydat = nick;
+            remis = false;
+        } else if (ile === maxGlosow) {
+            remis = true;
+        }
+    }
+
+    return remis ? null : kandydat;
+}
+
+// --- FUNKCJA PRZEŁĄCZAJĄCA FAZĘ I ROZLICZAJĄCA GŁOSOWANIE (Tylko Host) --- //
+function zmienFaze(roomCode, kluczNowejFazy) {
+    const daneNowejFazy = FAZY_GRY[kluczNowejFazy];
+    if (!daneNowejFazy) return;
+
+    const updates = {};
+    const konczacaSieFaza = FAZY_GRY[obecnaFazaKlucz];
+
+    // Jeśli kończy się faza głosowania (noc_mafia lub dzien_glosowanie), podliczamy wyniki
+    if (konczacaSieFaza && konczacaSieFaza.czyGlosowanie && aktualneDanePokoju) {
+        const ofiara = wylonOfiare(aktualneDanePokoju.glosy, aktualneDanePokoju.gracze);
+
+        if (ofiara) {
+            updates[`pokoje/${roomCode}/gracze/${ofiara}/stan`] = "martwy";
+            updates[`pokoje/${roomCode}/ostatni_wynik`] = `Wyeliminowano: ${ofiara}!`;
+        } else {
+            updates[`pokoje/${roomCode}/ostatni_wynik`] = "Nikt nie odpadl (remis lub brak glosow).";
+        }
+    }
+
+    // Czyścimy głosy z zakończonej rundy i uruchamiamy kolejną fazę
+    updates[`pokoje/${roomCode}/glosy`] = null;
+    updates[`pokoje/${roomCode}/aktualna_faza`] = kluczNowejFazy;
+    updates[`pokoje/${roomCode}/koniec_fazy`] = Date.now() + (daneNowejFazy.czasSekundy * 1000);
+
+    update(ref(db), updates);
 }
 
 // --- PRZYCISK POMIJANIA FAZY PRZEZ HOSTA --- //
@@ -282,26 +414,30 @@ document.getElementById("btnSkipPhase").addEventListener("click", () => {
 const FAZY_GRY = {
     "noc_mafia": {
         tytul: "NOC — Głosowanie Mafii",
-        komunikat: "Miasto śpi. Mafia budzi się i naradza, kogo wyeliminować...",
-        czasSekundy: 100, 
-        nastepna: "noc_specjalne"
+        komunikat: "Miasto śpi. Mafia budzi się i wybiera cel do eliminacji...",
+        czasSekundy: 60,
+        nastepna: "noc_specjalne",
+        czyGlosowanie: true
     },
     "noc_specjalne": {
         tytul: "NOC — Ruch Ról Specjalnych",
-        komunikat: "Mafia zasypia. Budzą się role specjalne i wykonują swoje akcje...",
-        czasSekundy: 100, 
-        nastepna: "dzien_dyskusja"
+        komunikat: "Mafia zasypia. Budzą się role specjalne...",
+        czasSekundy: 60,
+        nastepna: "dzien_dyskusja",
+        czyGlosowanie: false
     },
     "dzien_dyskusja": {
         tytul: "DZIEŃ — Dyskusja Miasta",
-        komunikat: "Miasto się budzi! Macie 5 minut na dyskusję i znalezienie mafii.",
-        czasSekundy: 600, 
-        nastepna: "dzien_glosowanie"
+        komunikat: "Miasto się budzi! Macie 5 minut na dyskusję.",
+        czasSekundy: 300,
+        nastepna: "dzien_glosowanie",
+        czyGlosowanie: false
     },
     "dzien_glosowanie": {
         tytul: "DZIEŃ — Głosowanie Obywateli",
-        komunikat: "Czas na sąd! Obywatele głosują, kto opuści miasto.",
-        czasSekundy: 100, 
-        nastepna: "noc_mafia" // Po głosowaniu cykl wraca do Nocy
+        komunikat: "Czas na sąd! Wybierzcie osobę, która opuści miasto.",
+        czasSekundy: 60,
+        nastepna: "noc_mafia",
+        czyGlosowanie: true
     }
 };

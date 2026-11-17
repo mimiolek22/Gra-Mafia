@@ -136,6 +136,70 @@
             font-weight: bold;
             text-shadow: 0 0 5px rgba(100, 181, 246, 0.3);
         }
+        #myRoleTitle {
+            color: #ffffff;
+            font-size: 1.5em;
+            margin: 5px 0;
+        }
+
+        #gamePlayersList li {
+            padding: 6px 10px;
+            border-bottom: 1px solid #333;
+            color: #ffffff;
+        }
+        /* Układ pojedynczego wiersza na liście graczy */
+        #gamePlayersList li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            border-bottom: 1px solid #333;
+            color: #ffffff;
+        }
+
+            /* Wygląd gracza wyeliminowanego */
+            #gamePlayersList li.martwy {
+                color: #777777;
+                text-decoration: line-through;
+            }
+
+        /* Znacznik pokazujący na kogo głosuje dany gracz */
+        .vote-badge {
+            margin-left: 8px;
+            font-size: 0.85em;
+            color: #ffcc00;
+            background-color: rgba(255, 204, 0, 0.15);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        /* Przycisk głosowania */
+        .btn-vote {
+            background-color: #444;
+            color: #ffffff;
+            border: 1px solid #666;
+            padding: 5px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+            .btn-vote:hover {
+                background-color: #666;
+            }
+
+            /* Przycisk, gdy aktualnie głosujesz na tę osobę */
+            .btn-vote.wybrany {
+                background-color: #b30000;
+                border-color: #ff4d4d;
+            }
+
+        /* Komunikat o wyniku ostatniego głosowania */
+        .result-info {
+            color: #ff9999;
+            font-weight: bold;
+            margin: 8px 0;
+        }
     </style>
 
 </head>
@@ -180,6 +244,7 @@
         <div id="phaseBox" style="border: 2px solid #333; padding: 15px; margin-bottom: 15px;">
             <h2 id="phaseTitle">Ładowanie fazy...</h2>
             <p id="phaseAnnouncement" style="font-size: 1.1em;"></p>
+            <p id="lastResultInfo" class="result-info"></p>
             <h3 id="phaseTimer" style="color: darkred; font-size: 1.5em;">00:00</h3>
 
             <!-- Panel sterowania widoczny tylko dla Hosta -->
@@ -187,7 +252,15 @@
                 <button id="btnSkipPhase">Pomiń fazę (Host)</button>
             </div>
         </div>
+        <h2 style="color: #cccccc; font-size: 1.2em;">Twoja rola:</h2>
+        
+        <p id="myRoleDesc" style="color: #e0e0e0; font-weight: bold;"></p>
 
+        <hr style="border-color: #444; margin: 20px 0;">
+
+        <h3 style="color: #ffcc00;">Gracze w grze:</h3>
+        <ul id="gamePlayersList" style="list-style-type: none; padding: 0; font-size: 1.1em; line-height: 1.8;"></ul>
+        
         <h2>Twój ekran gry</h2>
         <h3 id="myRoleTitle" style="color: red;"></h3>
         <p id="myRoleDesc" style="font-weight: bold;"></p>

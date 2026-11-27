@@ -85,7 +85,11 @@ export function czyWidziGlosy(rola, faza) {
 export const PULE_ROL = {
     // Pula testowa 
     3: ["mafia", "obywatel", "obywatel"],
-
+    4: ["mafia", "obywatel", "obywatel", "obywatel"],
+    5: ["mafia", "obywatel", "obywatel", "obywatel", "obywatel"],
+    6: ["mafia", "mafia", "obywatel", "obywatel", "obywatel", "obywatel"],
+    7: ["mafia", "mafia", "obywatel", "obywatel", "obywatel", "obywatel", "obywatel"],
+    8: ["mafia", "mafia", "obywatel", "obywatel", "obywatel", "obywatel", "obywatel", "obywatel"],
     // Docelowe pule gry 
     /*8: ["mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel"],
     9: ["mafia", "mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel"],

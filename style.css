@@ -143,9 +143,11 @@ p {
 .game-container {
     background-color: rgba(15, 15, 15, 0.94);
     color: #ffffff;
-    padding: 20px;
+    padding: 30px;
     border-radius: 10px;
-    max-width: 550px;
+    max-width: 900px; /* szerszy panel gry (wcześniej 550px) */
+    width: 92%;
+    box-sizing: border-box;
     margin: 20px auto;
     border: 1px solid #444;
     box-shadow: 0 0 20px rgba(0, 0, 0, 0.85);
@@ -157,20 +159,20 @@ p {
     background-color: #1e1e1e;
     border: 2px solid #b30000;
     border-radius: 8px;
-    padding: 15px;
-    margin-bottom: 18px;
+    padding: 22px;
+    margin-bottom: 22px;
 }
 
 .phase-title {
     color: #ffcc00;
-    margin: 0 0 8px 0;
-    font-size: 1.4em;
+    margin: 0 0 10px 0;
+    font-size: 2em;
 }
 
 .phase-desc {
     color: #e6e6e6;
-    margin: 0 0 10px 0;
-    font-size: 1em;
+    margin: 0 0 12px 0;
+    font-size: 1.25em;
 }
 
 /* Wyraźny zegar */
@@ -178,7 +180,7 @@ p {
     display: inline-block;
     background-color: #111;
     color: #ff5252;
-    font-size: 1.8em;
+    font-size: 2.6em;
     font-weight: bold;
     padding: 5px 16px;
     border-radius: 6px;
@@ -189,7 +191,8 @@ p {
 .result-info {
     color: #ff9999;
     font-weight: bold;
-    margin: 8px 0 0 0;
+    font-size: 1.2em;
+    margin: 10px 0 0 0;
 }
 
 .btn-skip {
@@ -221,12 +224,13 @@ p {
 
 .role-title {
     color: #ffffff;
-    font-size: 1.5em;
+    font-size: 1.9em;
     margin: 4px 0;
 }
 
 .role-desc {
     color: #cccccc;
+    font-size: 1.15em;
     margin: 4px 0 0 0;
 }
 
@@ -249,8 +253,9 @@ p {
         align-items: center;
         gap: 10px;
         background-color: #222222;
-        padding: 10px 14px;
-        margin-bottom: 8px;
+        font-size: 1.2em;
+        padding: 14px 18px;
+        margin-bottom: 10px;
         border-radius: 6px;
         border: 1px solid #3a3a3a;
         color: #ffffff;
@@ -268,7 +273,7 @@ p {
 .vote-badge {
     display: inline-block;
     margin-left: 8px;
-    font-size: 0.85em;
+    font-size: 0.95em;
     color: #111111;
     background-color: #ffcc00;
     font-weight: bold;
@@ -284,11 +289,11 @@ p {
     background-color: #3a3a3a;
     color: #ffffff;
     border: 1px solid #666;
-    padding: 7px 14px;
+    padding: 10px 20px;
     border-radius: 5px;
     cursor: pointer;
     font-weight: bold;
-    font-size: 0.9em;
+    font-size: 1.05em;
 }
 
     .btn-vote:hover {
@@ -358,3 +363,18 @@ p {
     border-radius: 5px;
     cursor: pointer;
 }
+
+/* Panel fazy na końcu gry (złota ramka zamiast czerwonej) */
+.phase-box.koniec {
+    border-color: #ffcc00;
+}
+
+/* Oddany głos - przycisk nieaktywny, bez efektu najechania */
+.btn-vote:disabled {
+    cursor: default;
+}
+
+    .btn-vote:disabled:hover {
+        background-color: #b30000;
+        box-shadow: none;
+    }

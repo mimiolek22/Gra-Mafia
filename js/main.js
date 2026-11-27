@@ -37,16 +37,23 @@ function naZmianePokoju(room) {
     // Pokój istnieje — zapamiętujemy jego stan i sprawdzamy czy Host kliknął "Rozpocznij Gre"
     state.room = room;
 
-    if (room.stan_gry === "w_trakcie") {
-        const myRoleString = room.gracze?.[state.myNick]?.rola;
+    const myRoleString = room.gracze?.[state.myNick]?.rola;
+    const czyGram = myRoleString && myRoleString !== "nieprzypisana"; // czy dostaliśmy rolę (bierzemy udział w grze)
 
-        if (myRoleString && myRoleString !== "nieprzypisana") {
-            // Przełączamy widok z Lobby na Ekran Gry i rysujemy rozgrywkę
-            pokazEkran("gameScreen");
-            renderGra(room, state);
-            synchronizujZegar(room);
-            return;
-        }
+    // Koniec gry: zatrzymujemy zegar i pokazujemy podsumowanie (kto wygrał, role wszystkich)
+    if (czyGram && room.stan_gry === "koniec") {
+        zatrzymajZegar();
+        pokazEkran("gameScreen");
+        renderGra(room, state);
+        return;
+    }
+
+    if (czyGram && room.stan_gry === "w_trakcie") {
+        // Przełączamy widok z Lobby na Ekran Gry i rysujemy rozgrywkę
+        pokazEkran("gameScreen");
+        renderGra(room, state);
+        synchronizujZegar(room);
+        return;
     }
 
     // W każdym innym przypadku jesteśmy jeszcze w lobby – odświeżamy listę graczy
@@ -147,5 +154,13 @@ el("btnSkipPhase").addEventListener("click", () => {
 
 // --- OKNO POTWIERDZENIA GŁOSU: zatwierdzenie zapisuje głos w bazie --- //
 podepnijOknoPotwierdzenia((celNick) => {
+    // Zabezpieczenie: głos jest ostateczny, więc jeśli już głosowaliśmy w tej fazie - nie nadpisujemy go
+    if (state.room?.glosy?.[state.myNick]) return;
+
     oddajGlos(state.roomCode, state.myNick, celNick);
+});
+
+// --- PRZYCISK "WRÓĆ DO MENU" (pokazuje się na końcu gry) --- //
+el("btnBackToMenu").addEventListener("click", () => {
+    wrocDoMenu("Gra zakończona. Stwórz nowy pokój albo dołącz do innego.");
 });

@@ -71,6 +71,7 @@ export function renderGra(room, { myNick, isHost }) {
     const gracze = room.gracze || {};
     const fazaKlucz = room.aktualna_faza;
     const glosy = room.glosy || {};
+    const koniec = room.stan_gry === "koniec"; // czy gra już się skończyła (ekran podsumowania)
 
     // Rola tego gracza (nieznana rola = Obywatel)
     const mojaRola = pobierzRole(gracze[myNick]?.rola);
@@ -88,11 +89,12 @@ export function renderGra(room, { myNick, isHost }) {
 
     const mojStanZywy = gracze[myNick]?.stan === STAN.ZYWY;
     const widzeGlosy = czyWidziGlosy(mojaRola, fazaKlucz);
-    const mogeGlosowac = czyMozeGlosowac(mojaRola, fazaKlucz, mojStanZywy);
+    const mogeGlosowac = !koniec && czyMozeGlosowac(mojaRola, fazaKlucz, mojStanZywy);
+    const juzGlosowalem = Boolean(glosy[myNick]); // głos jest ostateczny - po oddaniu nie można go zmienić
 
-    // Poprawka: jeśli w tej fazie nie możemy głosować, zamykamy okno potwierdzenia RAZ
+    // Poprawka: jeśli w tej fazie nie możemy (już) głosować, zamykamy okno potwierdzenia RAZ
     // (wcześniej było to wołane w pętli dla każdego gracza z osobna)
-    if (!mogeGlosowac) {
+    if (!mogeGlosowac || juzGlosowalem) {
         zamknijOknoPotwierdzenia();
     }
 
@@ -109,7 +111,9 @@ export function renderGra(room, { myNick, isHost }) {
         const infoSpan = document.createElement("span");
         const czyToJa = (nick === myNick) ? " (Ty)" : "";
         const statusTekst = czyCelZywy ? "" : " 💀";
-        infoSpan.innerText = `• ${nick}${czyToJa}${statusTekst}`;
+        // Na końcu gry ujawniamy role wszystkich graczy
+        const rolaTekst = koniec ? ` — ${pobierzRole(gr.rola).nazwa}` : "";
+        infoSpan.innerText = `• ${nick}${czyToJa}${statusTekst}${rolaTekst}`;
 
         // Jeśli w tej fazie rola gracza widzi głosy i ten gracz oddał głos
         if (czyCelZywy && widzeGlosy && glosy[nick]) {
@@ -123,29 +127,48 @@ export function renderGra(room, { myNick, isHost }) {
 
         // Prawa strona wiersza: Przycisk głosowania (decyduje rola z roles.js)
         if (mogeGlosowac && czyMozeGlosowacNa(mojaRola, fazaKlucz, myNick, nick, czyCelZywy)) {
-            const btn = document.createElement("button");
-            btn.classList.add("btn-vote");
-
             const czyWybrany = (glosy[myNick] === nick);
+
             if (czyWybrany) {
-                btn.classList.add("wybrany");
+                // Oddany głos: nieaktywny znacznik przy wybranym graczu (nie da się go kliknąć ani zmienić)
+                const btn = document.createElement("button");
+                btn.classList.add("btn-vote", "wybrany");
                 btn.innerText = "Wybrano ✓";
-            } else {
+                btn.disabled = true;
+                li.appendChild(btn);
+            } else if (!juzGlosowalem) {
+                // Jeszcze nie głosowaliśmy w tej fazie - pokazujemy przycisk głosowania
+                const btn = document.createElement("button");
+                btn.classList.add("btn-vote");
                 btn.innerText = tekstPrzyciskuGlosu(mojaRola, fazaKlucz);
+
+                btn.addEventListener("click", () => {
+                    otworzOknoPotwierdzenia(nick);
+                });
+
+                li.appendChild(btn);
             }
-
-            btn.addEventListener("click", () => {
-                otworzOknoPotwierdzenia(nick);
-            });
-
-            li.appendChild(btn);
+            // (jeśli już zagłosowaliśmy na kogoś innego, przy tym graczu nie ma żadnego przycisku)
         }
 
         gameList.appendChild(li);
     }
 
-    // Pokazujemy przycisk pomijania fazy tylko Hostowi
-    pokaz("hostGameControls", isHost);
+    // Pokazujemy przycisk pomijania fazy tylko Hostowi (i tylko w trakcie gry)
+    pokaz("hostGameControls", isHost && !koniec);
+
+    // --- EKRAN KOŃCA GRY --- //
+    el("phaseBox").classList.toggle("koniec", koniec);
+    pokaz("phaseTimer", !koniec);        // zegar niepotrzebny po zakończeniu gry
+    pokaz("btnBackToMenu", koniec);      // przycisk powrotu do menu tylko na końcu gry
+
+    if (koniec) {
+        const wygrala = room.zwyciezca === "mafia" ? "MAFIA" : "MIASTO";
+        const czyWygralem = mojaRola.druzyna === room.zwyciezca;
+        el("phaseTitle").innerText = `KONIEC GRY — Wygrywa ${wygrala}!`;
+        el("phaseAnnouncement").innerText = czyWygralem ? "🏆 Twoja drużyna wygrała!" : "💀 Twoja drużyna przegrała.";
+        return;
+    }
 
     // Wypisujemy tytuł fazy i komunikat dla graczy
     const daneFazy = FAZY_GRY[fazaKlucz];

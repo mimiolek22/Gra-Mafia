@@ -135,3 +135,22 @@ export function zapiszZmianeFazy(roomCode, nowaFaza, koniecFazy, wynik) {
 
     return update(ref(db), updates);
 }
+
+// --- ZAPIS KOŃCA GRY (Host) --- //
+// ofiara: nick ostatnio wyeliminowanego gracza albo null; zwyciezca: "mafia" lub "miasto"
+export function zapiszKoniecGry(roomCode, ofiara, komunikat, zwyciezca) {
+    const updates = {};
+
+    if (ofiara) {
+        updates[`pokoje/${roomCode}/gracze/${ofiara}/stan`] = STAN.MARTWY;
+    }
+    updates[`pokoje/${roomCode}/ostatni_wynik`] = komunikat;
+
+    // stan_gry "koniec" przełącza wszystkim ekran na podsumowanie, a zegar przestaje być potrzebny
+    updates[`pokoje/${roomCode}/stan_gry`] = "koniec";
+    updates[`pokoje/${roomCode}/zwyciezca`] = zwyciezca;
+    updates[`pokoje/${roomCode}/glosy`] = null;
+    updates[`pokoje/${roomCode}/koniec_fazy`] = null;
+
+    return update(ref(db), updates);
+}

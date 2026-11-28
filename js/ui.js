@@ -4,7 +4,7 @@
 // ========================================================
 import { FAZY_GRY } from "./phases.js";
 import { STAN } from "./state.js";
-import { pobierzRole, czyMozeGlosowac, czyMozeGlosowacNa, tekstPrzyciskuGlosu, czyWidziGlosy } from "./roles.js";
+import { pobierzRole, czyMozeGlosowac, czyMozeGlosowacNa, tekstPrzyciskuGlosu, czyWidziGlosy, czyWidziGlosGracza } from "./roles.js";
 
 const el = (id) => document.getElementById(id); // skrót: znajdź element po id
 
@@ -70,7 +70,8 @@ export function renderLobby(room) {
 export function renderGra(room, { myNick, isHost }) {
     const gracze = room.gracze || {};
     const fazaKlucz = room.aktualna_faza;
-    const glosy = room.glosy || {};
+    const glosy = room.glosy || {};     // głosy ZATWIERDZONE (ostateczne)
+    const wstepne = room.wstepne || {}; // wybory kliknięte, ale jeszcze niezatwierdzone
     const koniec = room.stan_gry === "koniec"; // czy gra już się skończyła (ekran podsumowania)
 
     // Rola tego gracza (nieznana rola = Obywatel)
@@ -82,6 +83,20 @@ export function renderGra(room, { myNick, isHost }) {
 
     // Wyświetlamy komunikat z wynikiem poprzedniego głosowania (jeśli istnieje)
     el("lastResultInfo").innerText = room.ostatni_wynik || "";
+    pokaz("lastResultInfo", Boolean(room.ostatni_wynik)); // pusty komunikat = brak pustej ramki
+
+    // Prywatne wyniki śledztw: w bazie są zapisane pod nickiem detektywa, więc inni gracze ich nie dostają na ekran.
+    // Najnowszy wynik jest na górze listy (klucz = czas zapisu)
+    const mojeSledztwa = room.sledztwa?.[myNick] || {};
+    const kluczeSledztw = Object.keys(mojeSledztwa).sort().reverse();
+    const listaSledztw = el("investigationList");
+    listaSledztw.innerHTML = "";
+    kluczeSledztw.forEach((klucz) => {
+        const li = document.createElement("li");
+        li.innerText = mojeSledztwa[klucz];
+        listaSledztw.appendChild(li);
+    });
+    pokaz("investigationBox", kluczeSledztw.length > 0);
 
     // --- RYSOWANIE LISTY GRACZY I PRZYCISKÓW GŁOSOWANIA --- //
     const gameList = el("gamePlayersList");
@@ -89,14 +104,32 @@ export function renderGra(room, { myNick, isHost }) {
 
     const mojStanZywy = gracze[myNick]?.stan === STAN.ZYWY;
     const widzeGlosy = czyWidziGlosy(mojaRola, fazaKlucz);
+
+    // Grupujemy głosy według CELU: { nickCelu: [nicki głosujących] }.
+    // Dzięki temu informacja o głosach pojawia się tylko przy graczu, na którego głosowano (nie przy głosującym).
+    // Liczą się tylko żywi głosujący; zatwierdzone i wstępne głosy trzymamy osobno.
+    const zatwierdzoneNa = {};
+    const wstepneNa = {};
+    if (widzeGlosy) {
+        for (const glosujacy in gracze) {
+            if (gracze[glosujacy].stan !== STAN.ZYWY) continue;
+
+            // W nocy widzimy tylko wybory graczy z tą samą akcją (mafia widzi mafię, ale nie wybór lekarza)
+            if (!czyWidziGlosGracza(mojaRola, pobierzRole(gracze[glosujacy].rola), fazaKlucz)) continue;
+
+            if (glosy[glosujacy]) {
+                (zatwierdzoneNa[glosy[glosujacy]] ||= []).push(glosujacy);
+            } else if (wstepne[glosujacy]) {
+                (wstepneNa[wstepne[glosujacy]] ||= []).push(glosujacy);
+            }
+        }
+    }
     const mogeGlosowac = !koniec && czyMozeGlosowac(mojaRola, fazaKlucz, mojStanZywy);
     const juzGlosowalem = Boolean(glosy[myNick]); // głos jest ostateczny - po oddaniu nie można go zmienić
 
-    // Poprawka: jeśli w tej fazie nie możemy (już) głosować, zamykamy okno potwierdzenia RAZ
-    // (wcześniej było to wołane w pętli dla każdego gracza z osobna)
-    if (!mogeGlosowac || juzGlosowalem) {
-        zamknijOknoPotwierdzenia();
-    }
+    // Mój niezatwierdzony wybór bierzemy z bazy (a nie z pamięci przeglądarki) - dzięki temu widzą go też inni,
+    // a przy zmianie fazy host sam go czyści
+    const mojWstepnyCel = (mogeGlosowac && !juzGlosowalem) ? wstepne[myNick] : null;
 
     for (const nick in gracze) {
         const gr = gracze[nick];
@@ -115,12 +148,13 @@ export function renderGra(room, { myNick, isHost }) {
         const rolaTekst = koniec ? ` — ${pobierzRole(gr.rola).nazwa}` : "";
         infoSpan.innerText = `• ${nick}${czyToJa}${statusTekst}${rolaTekst}`;
 
-        // Jeśli w tej fazie rola gracza widzi głosy i ten gracz oddał głos
-        if (czyCelZywy && widzeGlosy && glosy[nick]) {
-            const voteBadge = document.createElement("span");
-            voteBadge.classList.add("vote-badge");
-            voteBadge.innerText = `głosuje na: ${glosy[nick]}`;
-            infoSpan.appendChild(voteBadge);
+        // Jeśli w tej fazie rola gracza widzi głosy: pod nickiem gracza wypisujemy, kto na NIEGO zagłosował.
+        // Zatwierdzone głosy mają fajeczkę (zielona plakietka), wstępne (niezatwierdzone) są szare
+        if (czyCelZywy && zatwierdzoneNa[nick]) {
+            dodajPlakietke(infoSpan, "potwierdzony", `✓ Zagłosowali (${zatwierdzoneNa[nick].length}): ${zatwierdzoneNa[nick].join(", ")}`);
+        }
+        if (czyCelZywy && wstepneNa[nick]) {
+            dodajPlakietke(infoSpan, "wstepny", `Niepotwierdzone: ${wstepneNa[nick].join(", ")}`);
         }
 
         li.appendChild(infoSpan);
@@ -136,6 +170,10 @@ export function renderGra(room, { myNick, isHost }) {
                 btn.innerText = "Wybrano ✓";
                 btn.disabled = true;
                 li.appendChild(btn);
+            } else if (!juzGlosowalem && mojWstepnyCel === nick) {
+                // Klikniętego gracza pytamy o potwierdzenie PRZY NIM, w jego wierszu (bez okna na cały ekran)
+                li.classList.add("wybierany");
+                li.appendChild(stworzPotwierdzenie(nick));
             } else if (!juzGlosowalem) {
                 // Jeszcze nie głosowaliśmy w tej fazie - pokazujemy przycisk głosowania
                 const btn = document.createElement("button");
@@ -143,7 +181,7 @@ export function renderGra(room, { myNick, isHost }) {
                 btn.innerText = tekstPrzyciskuGlosu(mojaRola, fazaKlucz);
 
                 btn.addEventListener("click", () => {
-                    otworzOknoPotwierdzenia(nick);
+                    akcjeGlosu.naWybor(nick); // zapisuje wstępny wybór w bazie (widoczny dla uprawnionych)
                 });
 
                 li.appendChild(btn);
@@ -176,6 +214,14 @@ export function renderGra(room, { myNick, isHost }) {
         el("phaseTitle").innerText = daneFazy.tytul;
         el("phaseAnnouncement").innerText = daneFazy.komunikat;
     }
+}
+
+// Dokleja pod nickiem plakietkę z tekstem (klasa: "potwierdzony" lub "wstepny")
+function dodajPlakietke(rodzic, klasa, tekst) {
+    const badge = document.createElement("span");
+    badge.classList.add("vote-badge", klasa);
+    badge.innerText = tekst;
+    rodzic.appendChild(badge);
 }
 
 //---ZEGAR FAZY---//
@@ -217,31 +263,46 @@ export function uruchomZegar(koniecFazyTimestamp, naKoniec) {
     aktualizujZegar(); // Wywołujemy od razu, żeby nie czekać 1 sekundy na start
 }
 
-//---OKNO POTWIERDZENIA GŁOSU---//
-let oczekujacyCelGlosu = null; // Przechowuje nick gracza przed kliknięciem "Zatwierdź głos"
+//---POTWIERDZANIE GŁOSU (w wierszu gracza)---//
+// Działa tak samo dla wszystkich ról - także dla Mafii w nocy (przycisk "Wyeliminuj" -> "Na pewno?" -> Zatwierdź/Anuluj).
+// Kliknięcie przycisku zapisuje WSTĘPNY wybór w bazie (widać go jako "niepotwierdzony"),
+// a "Zatwierdź" zamienia go w ostateczny głos (fajeczka).
+// ui.js nie zna bazy - akcje podaje main.js przez podepnijAkcjeGlosu()
+let akcjeGlosu = {
+    naWybor: () => {},          // kliknięto "Głosuj"/"Wyeliminuj" przy graczu
+    naZatwierdzenie: () => {},  // kliknięto "Zatwierdź"
+    naAnulowanie: () => {},     // kliknięto "Anuluj"
+};
 
-function otworzOknoPotwierdzenia(celNick) {
-    oczekujacyCelGlosu = celNick;
-    el("confirmTargetName").innerText = celNick;
-    pokaz("confirmVoteModal", true);
+export function podepnijAkcjeGlosu(akcje) {
+    akcjeGlosu = akcje;
 }
 
-export function zamknijOknoPotwierdzenia() {
-    oczekujacyCelGlosu = null;
-    pokaz("confirmVoteModal", false);
-}
+// Buduje fragment wiersza: "Na pewno?" + przyciski Zatwierdź / Anuluj
+function stworzPotwierdzenie(celNick) {
+    const box = document.createElement("span");
+    box.classList.add("vote-confirm");
 
-// Podpina przyciski okna. naZatwierdzenie(celNick) to funkcja z main.js, która zapisze głos w bazie.
-export function podepnijOknoPotwierdzenia(naZatwierdzenie) {
-    el("btnConfirmVote").addEventListener("click", () => {
-        if (!oczekujacyCelGlosu) return;
+    const pytanie = document.createElement("span");
+    pytanie.classList.add("vote-confirm-text");
+    pytanie.innerText = "Na pewno?";
 
-        // Dopiero po kliknięciu "Zatwierdź głos" zapisujemy wybór w bazie (wtedy widzą go inni)
-        naZatwierdzenie(oczekujacyCelGlosu);
-        zamknijOknoPotwierdzenia();
+    const btnTak = document.createElement("button");
+    btnTak.classList.add("btn-confirm");
+    btnTak.innerText = "Zatwierdź";
+    btnTak.addEventListener("click", () => {
+        akcjeGlosu.naZatwierdzenie(celNick);
     });
 
-    el("btnCancelVote").addEventListener("click", () => {
-        zamknijOknoPotwierdzenia();
+    const btnNie = document.createElement("button");
+    btnNie.classList.add("btn-cancel");
+    btnNie.innerText = "Anuluj";
+    btnNie.addEventListener("click", () => {
+        akcjeGlosu.naAnulowanie();
     });
+
+    box.appendChild(pytanie);
+    box.appendChild(btnTak);
+    box.appendChild(btnNie);
+    return box;
 }

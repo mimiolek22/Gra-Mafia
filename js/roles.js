@@ -1,23 +1,27 @@
 // ========================================================
 // ROLES.JS – role (jako dane), pule ról dla liczby graczy i losowanie ról
-// Rola to teraz zwykły obiekt z danymi, a nie klasa. Nowa rola = jeden wpis w RejestrRol + wpis w puli.
+// Rola to zwykły obiekt z danymi, a nie klasa. Nowa rola = jeden wpis w RejestrRol + wpis w puli.
 // ========================================================
 import { FAZA } from "./phases.js";
 
 //---SZABLONY RÓL---// zastępują dawne klasy: Rola, RolaMafii i RolaSpecjalna
 // Pola roli:
-//   nazwa      - np. "Lekarz"
-//   druzyna    - np. "miasto", "mafia"
-//   opis       - Wiadomość powitalna i opis roli dla gracza
-//   glosuje    - w których fazach gracz o tej roli ma prawo oddać głos
-//   widziGlosy - w których fazach gracz widzi na bieżąco, kto na kogo głosuje
-//   przyciski  - własny tekst przycisku w danej fazie (domyślnie "Głosuj")
+//   nazwa          - np. "Lekarz"
+//   druzyna        - np. "miasto", "mafia"
+//   opis           - Wiadomość powitalna i opis roli dla gracza
+//   glosuje        - w których fazach gracz o tej roli ma prawo oddać głos (w nocy: wykonać ruch)
+//   widziGlosy     - w których fazach gracz widzi na bieżąco, kto na kogo głosuje
+//   przyciski      - własny tekst przycisku w danej fazie (domyślnie "Głosuj")
+//   akcjaNocna     - co rola robi w nocy: "zabij" (mafia), "lecz" (lekarz), "sprawdz" (detektyw) albo null (śpi)
+//   nocNieNaSiebie - true = w nocy nie może wybrać samej siebie (np. detektyw)
 
-// Szablon bazowy (dawna klasa Rola): w dzień głosują wszyscy, głosy są jawne
+// Szablon bazowy (dawna klasa Rola): w dzień głosują wszyscy, głosy są jawne, w nocy rola śpi
 const ROLA_BAZOWA = {
     glosuje: [FAZA.DZIEN_GLOSOWANIE],
     widziGlosy: [FAZA.DZIEN_GLOSOWANIE], // W dzień głosy są jawne dla wszystkich
     przyciski: {},
+    akcjaNocna: null,
+    nocNieNaSiebie: false,
 };
 
 // Szablon roli miasta (dawna RolaSpecjalna) - każda rola miasta automatycznie trafia do drużyny "miasto"
@@ -32,9 +36,10 @@ const ROLA_MIASTA = {
 const ROLA_MAFII = {
     ...ROLA_BAZOWA,
     druzyna: "mafia",
-    glosuje: [FAZA.NOC_MAFIA, ...ROLA_BAZOWA.glosuje],
-    widziGlosy: [FAZA.NOC_MAFIA, ...ROLA_BAZOWA.widziGlosy],
-    przyciski: { [FAZA.NOC_MAFIA]: "Wyeliminuj" },
+    glosuje: [FAZA.NOC, ...ROLA_BAZOWA.glosuje],
+    widziGlosy: [FAZA.NOC, ...ROLA_BAZOWA.widziGlosy],
+    przyciski: { [FAZA.NOC]: "Wyeliminuj" },
+    akcjaNocna: "zabij",
 };
 
 // --- REJESTR RÓL - słownik łączący tekst z bazy z rolą//// Jak dodasz nową rolę, dopisujesz ją tylko tutaj
@@ -48,6 +53,26 @@ export const RejestrRol = {
         ...ROLA_MIASTA,
         nazwa: "Obywatel",
         opis: "W nocy śpisz, a w dzień szukasz mafii!",
+    },
+    // Lekarz w nocy wybiera osobę (może też siebie), którą chroni przed zabiciem.
+    // Nie widzi cudzych wyborów w nocy (widziGlosy zostaje takie jak u Obywatela - tylko dzień)
+    "lekarz": {
+        ...ROLA_MIASTA,
+        nazwa: "Lekarz",
+        opis: "Co noc wybierasz jedną osobę (także siebie), którą ochronisz przed zabiciem przez mafię.",
+        glosuje: [FAZA.NOC, ...ROLA_MIASTA.glosuje],
+        przyciski: { [FAZA.NOC]: "Ulecz" },
+        akcjaNocna: "lecz",
+    },
+    // Detektyw w nocy wybiera osobę do sprawdzenia (nie siebie); wynik dostaje rano, tylko on go widzi
+    "detektyw": {
+        ...ROLA_MIASTA,
+        nazwa: "Detektyw",
+        opis: "Co noc sprawdzasz jedną osobę - rano dowiesz się, czy należy do mafii.",
+        glosuje: [FAZA.NOC, ...ROLA_MIASTA.glosuje],
+        przyciski: { [FAZA.NOC]: "Sprawdź" },
+        akcjaNocna: "sprawdz",
+        nocNieNaSiebie: true,
     },
 };
 
@@ -65,9 +90,10 @@ export function czyMozeGlosowac(rola, faza, czyZywy) {
 }
 
 // 2. Czy dany cel na liście jest poprawny do zagłosowania?
-// (mojNick na razie nieużywany - zostawiony na przyszłość, np. zakaz głosowania na siebie)
 export function czyMozeGlosowacNa(rola, faza, mojNick, celNick, czyCelZywy) {
     if (!czyCelZywy) return false;       // Nie głosujemy na martwych
+    // Niektóre role w nocy nie mogą wybrać siebie (np. detektyw)
+    if (faza === FAZA.NOC && rola.nocNieNaSiebie && mojNick === celNick) return false;
     return czyMozeGlosowac(rola, faza, true);
 }
 
@@ -81,23 +107,37 @@ export function czyWidziGlosy(rola, faza) {
     return rola.widziGlosy.includes(faza);
 }
 
+// 5. Czy widz może zobaczyć wybór KONKRETNEGO gracza? W dzień - każdy każdego,
+// a w nocy tylko ci, którzy wykonują tę samą akcję (mafia widzi mafię, ale nie widzi np. wyboru lekarza)
+export function czyWidziGlosGracza(rolaPatrzacego, rolaGlosujacego, faza) {
+    if (!czyWidziGlosy(rolaPatrzacego, faza)) return false;
+    if (faza === FAZA.NOC) return rolaPatrzacego.akcjaNocna === rolaGlosujacego.akcjaNocna;
+    return true;
+}
+
 // --- SŁOWNIK PUL RÓL DLA KONKRETNEJ LICZBY GRACZY --- //
+// W puli wpisujesz tylko role specjalne - reszta miejsc zostanie automatycznie dopełniona Obywatelami
 export const PULE_ROL = {
     // Pula testowa 
     3: ["mafia", "obywatel", "obywatel"],
-    4: ["mafia", "obywatel", "obywatel", "obywatel"],
-    5: ["mafia", "obywatel", "obywatel", "obywatel", "obywatel"],
-    6: ["mafia", "mafia", "obywatel", "obywatel", "obywatel", "obywatel"],
-    7: ["mafia", "mafia", "obywatel", "obywatel", "obywatel", "obywatel", "obywatel"],
-    8: ["mafia", "mafia", "obywatel", "obywatel", "obywatel", "obywatel", "obywatel", "obywatel"],
+
+    // Pule z Lekarzem i Detektywem (brakujące miejsca = Obywatele)
+    4: ["mafia"],
+    5: ["mafia"],
+    6: ["mafia"],
+    7: ["mafia", "mafia", "lekarz", "detektyw"],
+
     // Docelowe pule gry 
-    /*8: ["mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel"],
-    9: ["mafia", "mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel"],
-    10: ["mafia", "mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel", "obywatel"]*/
+    8: ["mafia", "mafia", "lekarz", "detektyw"],
+    9: ["mafia", "mafia", "mafia", "lekarz", "detektyw"],
+    10: ["mafia", "mafia", "mafia", "lekarz", "detektyw"],
+    11: ["mafia", "mafia", "mafia", "lekarz", "detektyw"],
+    12: ["mafia", "mafia", "mafia", "mafia", "lekarz", "detektyw"],
+    13: ["mafia", "mafia", "mafia", "mafia", "lekarz", "detektyw"],
 
 };
 
-// Lista obsługiwanych liczb graczy, np. "3, 8, 9" (do komunikatu o błędzie)
+// Lista obsługiwanych liczb graczy, np. "3, 4, 5" (do komunikatu o błędzie)
 export function dostepneLiczbyGraczy() {
     return Object.keys(PULE_ROL).join(", ");
 }

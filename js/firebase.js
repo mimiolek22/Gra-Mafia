@@ -88,8 +88,19 @@ export function pobierzGraczy(roomCode) {
 }
 
 // --- ZAPIS GŁOSU GRACZA W BAZIE --- //
+// Zatwierdzenie: zapisuje OSTATECZNY głos (glosy) i od razu kasuje wstępny wybór (wstepne) - jednym zapisem
 export function oddajGlos(roomCode, nick, celNick) {
-    return set(ref(db, `pokoje/${roomCode}/glosy/${nick}`), celNick);
+    const updates = {};
+    updates[`pokoje/${roomCode}/glosy/${nick}`] = celNick;
+    updates[`pokoje/${roomCode}/wstepne/${nick}`] = null;
+    return update(ref(db), updates);
+}
+
+// --- WSTĘPNY WYBÓR (po kliknięciu "Głosuj", jeszcze niezatwierdzony) --- //
+// Widzą go ci, którzy w danej fazie widzą głosy (patrz roles.js). celNick = null kasuje wybór (Anuluj).
+// Do liczenia wyników NIE jest brany pod uwagę - liczą się tylko zatwierdzone głosy.
+export function zapiszWybor(roomCode, nick, celNick) {
+    return set(ref(db, `pokoje/${roomCode}/wstepne/${nick}`), celNick);
 }
 
 // --- ZAPIS STARTU GRY (Host) --- //
@@ -109,6 +120,8 @@ export function zapiszStartGry(roomCode, rolyGraczy, faza, koniecFazy) {
 
     // Resetujemy głosy i ostatni wynik, aby nie było pozostałości z poprzednich gier
     updates[`pokoje/${roomCode}/glosy`] = null;
+    updates[`pokoje/${roomCode}/wstepne`] = null;
+    updates[`pokoje/${roomCode}/sledztwa`] = null; // wyniki śledztw detektywa z poprzedniej gry
     updates[`pokoje/${roomCode}/ostatni_wynik`] = "";
 
     // Zapisujemy zmiany w bazie danych za jednym zamachem
@@ -116,9 +129,10 @@ export function zapiszStartGry(roomCode, rolyGraczy, faza, koniecFazy) {
 }
 
 // --- ZAPIS ZMIANY FAZY (Host) --- //
-// wynik: null (poprzednia faza nie była głosowaniem - nie ruszamy ostatniego wyniku)
+// wynik: null (poprzednia faza nie była rozliczana - nie ruszamy ostatniego wyniku)
 //        albo { ofiara: nick lub null, komunikat: "tekst" }
-export function zapiszZmianeFazy(roomCode, nowaFaza, koniecFazy, wynik) {
+// sledztwa: null albo { nickDetektywa: "tekst wyniku" } - zapisujemy je prywatnie pod nickiem detektywa
+export function zapiszZmianeFazy(roomCode, nowaFaza, koniecFazy, wynik, sledztwa) {
     const updates = {};
 
     if (wynik) {
@@ -128,8 +142,17 @@ export function zapiszZmianeFazy(roomCode, nowaFaza, koniecFazy, wynik) {
         updates[`pokoje/${roomCode}/ostatni_wynik`] = wynik.komunikat;
     }
 
-    // Czyścimy głosy z zakończonej rundy i uruchamiamy kolejną fazę
+    // Wyniki śledztw dopisujemy do historii detektywa (kluczem jest czas, więc kolejne noce się nie nadpisują)
+    if (sledztwa) {
+        const kiedy = Date.now();
+        for (const detektyw in sledztwa) {
+            updates[`pokoje/${roomCode}/sledztwa/${detektyw}/${kiedy}`] = sledztwa[detektyw];
+        }
+    }
+
+    // Czyścimy głosy (zatwierdzone i wstępne) z zakończonej rundy i uruchamiamy kolejną fazę
     updates[`pokoje/${roomCode}/glosy`] = null;
+    updates[`pokoje/${roomCode}/wstepne`] = null;
     updates[`pokoje/${roomCode}/aktualna_faza`] = nowaFaza;
     updates[`pokoje/${roomCode}/koniec_fazy`] = koniecFazy;
 
@@ -150,6 +173,7 @@ export function zapiszKoniecGry(roomCode, ofiara, komunikat, zwyciezca) {
     updates[`pokoje/${roomCode}/stan_gry`] = "koniec";
     updates[`pokoje/${roomCode}/zwyciezca`] = zwyciezca;
     updates[`pokoje/${roomCode}/glosy`] = null;
+    updates[`pokoje/${roomCode}/wstepne`] = null;
     updates[`pokoje/${roomCode}/koniec_fazy`] = null;
 
     return update(ref(db), updates);

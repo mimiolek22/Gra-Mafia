@@ -5,11 +5,11 @@
 // ========================================================
 import { state } from "./state.js";
 import { FAZY_GRY } from "./phases.js";
-import { utworzPokoj, dolaczDoPokoju, nasluchujPokoju, oddajGlos } from "./firebase.js";
+import { utworzPokoj, dolaczDoPokoju, nasluchujPokoju, oddajGlos, zapiszWybor } from "./firebase.js";
 import { rozpocznijGre, zmienFaze } from "./host.js";
 import {
     pokazEkran, ustawStatusLogowania, resetLogowania, pokazLobby, renderLobby, renderGra,
-    uruchomZegar, zatrzymajZegar, zamknijOknoPotwierdzenia, podepnijOknoPotwierdzenia
+    uruchomZegar, zatrzymajZegar, podepnijAkcjeGlosu
 } from "./ui.js";
 
 const el = (id) => document.getElementById(id);
@@ -91,7 +91,6 @@ function wrocDoMenu(komunikat) {
     state.trwaZmianaFazy = false;
 
     zatrzymajZegar();
-    zamknijOknoPotwierdzenia();
     resetLogowania(komunikat); // pokazuje login (ukrywa też ekran gry, jeśli gra była w toku)
 }
 
@@ -152,12 +151,26 @@ el("btnSkipPhase").addEventListener("click", () => {
     zmienFaze(state.roomCode, FAZY_GRY[aktualnaFaza].nastepna);
 });
 
-// --- OKNO POTWIERDZENIA GŁOSU: zatwierdzenie zapisuje głos w bazie --- //
-podepnijOknoPotwierdzenia((celNick) => {
-    // Zabezpieczenie: głos jest ostateczny, więc jeśli już głosowaliśmy w tej fazie - nie nadpisujemy go
-    if (state.room?.glosy?.[state.myNick]) return;
+// --- GŁOSOWANIE (przyciski rysuje ui.js przy graczu, a tu zapisujemy wynik kliknięć w bazie) --- //
+// Zabezpieczenie: zatwierdzony głos jest ostateczny, więc po jego oddaniu nic już nie zmieniamy
+const juzGlosowalem = () => Boolean(state.room?.glosy?.[state.myNick]);
 
-    oddajGlos(state.roomCode, state.myNick, celNick);
+podepnijAkcjeGlosu({
+    // "Głosuj"/"Wyeliminuj": zapisujemy wstępny wybór (inni uprawnieni widzą go jako niepotwierdzony)
+    naWybor: (celNick) => {
+        if (juzGlosowalem()) return;
+        zapiszWybor(state.roomCode, state.myNick, celNick);
+    },
+    // "Zatwierdź": wstępny wybór staje się ostatecznym głosem (fajeczka)
+    naZatwierdzenie: (celNick) => {
+        if (juzGlosowalem()) return;
+        oddajGlos(state.roomCode, state.myNick, celNick);
+    },
+    // "Anuluj": kasujemy wstępny wybór
+    naAnulowanie: () => {
+        if (juzGlosowalem()) return;
+        zapiszWybor(state.roomCode, state.myNick, null);
+    },
 });
 
 // --- PRZYCISK "WRÓĆ DO MENU" (pokazuje się na końcu gry) --- //

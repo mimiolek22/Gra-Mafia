@@ -5,6 +5,7 @@
 import { FAZA, FAZY_GRY } from "./phases.js";
 import { przydzielRole, dostepneLiczbyGraczy } from "./roles.js";
 import { wylonOfiare } from "./votes.js";
+import { rozliczNoc } from "./night.js";
 import { sprawdzZwyciezce } from "./win.js";
 import { pobierzGraczy, zapiszStartGry, zapiszZmianeFazy, zapiszKoniecGry } from "./firebase.js";
 import { state, STAN } from "./state.js";
@@ -27,9 +28,9 @@ export function rozpocznijGre(roomCode) {
             return `Brak puli rol dla ${playerNicks.length} graczy! Obslugiwana liczba graczy: ${dostepneLiczbyGraczy()}.`;
         }
 
-        // Odpalamy pierwszą fazę (Noc - Mafia)
-        const pierwszaFaza = FAZY_GRY[FAZA.NOC_MAFIA];
-        zapiszStartGry(roomCode, rolyGraczy, FAZA.NOC_MAFIA, Date.now() + (pierwszaFaza.czasSekundy * 1000));
+        // Odpalamy pierwszą fazę (Noc)
+        const pierwszaFaza = FAZY_GRY[FAZA.NOC];
+        zapiszStartGry(roomCode, rolyGraczy, FAZA.NOC, Date.now() + (pierwszaFaza.czasSekundy * 1000));
         return null;
     });
 }
@@ -43,9 +44,21 @@ export function zmienFaze(roomCode, kluczNowejFazy) {
     const konczacaSieFaza = FAZY_GRY[room.aktualna_faza];
     let wynik = null;
     let ofiara = null;
+    let sledztwa = null;
 
-    // Jeśli kończy się faza głosowania (noc_mafia lub dzien_glosowanie), podliczamy wyniki
-    if (konczacaSieFaza && konczacaSieFaza.czyGlosowanie) {
+    if (konczacaSieFaza && konczacaSieFaza.rozliczenie === "noc") {
+        // Koniec nocy: rozliczamy zabójstwo mafii, leczenie lekarza i śledztwa detektywa naraz.
+        // Komunikat jest taki sam, gdy mafia chybiła i gdy lekarz uratował ofiarę - nie zdradza, co się stało
+        const noc = rozliczNoc(room.glosy, room.gracze);
+        ofiara = noc.ofiara;
+        sledztwa = noc.sledztwa;
+
+        wynik = ofiara
+            ? { ofiara, komunikat: `Tej nocy zginął: ${ofiara}!` }
+            : { ofiara: null, komunikat: "Tej nocy nikt nie zginął." };
+
+    } else if (konczacaSieFaza && konczacaSieFaza.rozliczenie === "glosowanie") {
+        // Koniec głosowania miasta: podliczamy głosy
         ofiara = wylonOfiare(room.glosy, room.gracze);
 
         wynik = ofiara
@@ -66,5 +79,5 @@ export function zmienFaze(roomCode, kluczNowejFazy) {
         return;
     }
 
-    zapiszZmianeFazy(roomCode, kluczNowejFazy, Date.now() + (daneNowejFazy.czasSekundy * 1000), wynik);
+    zapiszZmianeFazy(roomCode, kluczNowejFazy, Date.now() + (daneNowejFazy.czasSekundy * 1000), wynik, sledztwa);
 }

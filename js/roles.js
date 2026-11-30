@@ -122,18 +122,15 @@ export const PULE_ROL = {
     3: ["mafia", "obywatel", "obywatel"],
 
     // Pule z Lekarzem i Detektywem (brakujące miejsca = Obywatele)
-    4: ["mafia"],
-    5: ["mafia"],
-    6: ["mafia"],
+    4: ["mafia", "lekarz"],
+    5: ["mafia", "lekarz", "detektyw"],
+    6: ["mafia", "lekarz", "detektyw"],
     7: ["mafia", "mafia", "lekarz", "detektyw"],
 
     // Docelowe pule gry 
-    8: ["mafia", "mafia", "lekarz", "detektyw"],
-    9: ["mafia", "mafia", "mafia", "lekarz", "detektyw"],
-    10: ["mafia", "mafia", "mafia", "lekarz", "detektyw"],
-    11: ["mafia", "mafia", "mafia", "lekarz", "detektyw"],
-    12: ["mafia", "mafia", "mafia", "mafia", "lekarz", "detektyw"],
-    13: ["mafia", "mafia", "mafia", "mafia", "lekarz", "detektyw"],
+    /*8: ["mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel"],
+    9: ["mafia", "mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel"],
+    10: ["mafia", "mafia", "mafia", "lekarz", "detektyw", "blazen", "obywatel", "obywatel", "obywatel", "obywatel"]*/
 
 };
 

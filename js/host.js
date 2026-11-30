@@ -1,5 +1,6 @@
 // ========================================================
-// HOST.JS – logika, którą wykonuje tylko Host (start gry, przełączanie faz, rozliczanie głosowania)
+// HOST.JS – logika gry po stronie Hosta (start gry, przełączanie faz, rozliczanie głosowania, powrót do lobby)
+// oraz pilnowanie rozłączonych graczy (to robi przeglądarka KAŻDEGO połączonego gracza, nie tylko Hosta).
 // Nie dotyka DOM – o wyświetlaniu komunikatów decyduje main.js.
 // ========================================================
 import { FAZA, FAZY_GRY } from "./phases.js";
@@ -7,7 +8,11 @@ import { przydzielRole, dostepneLiczbyGraczy } from "./roles.js";
 import { wylonOfiare } from "./votes.js";
 import { rozliczNoc } from "./night.js";
 import { sprawdzZwyciezce } from "./win.js";
-import { pobierzGraczy, zapiszStartGry, zapiszZmianeFazy, zapiszKoniecGry } from "./firebase.js";
+import { znajdzRozlaczonychDoWyrzucenia, czyHostOdszedl } from "./polaczenia.js";
+import {
+    pobierzGraczy, zapiszStartGry, zapiszZmianeFazy, zapiszKoniecGry, zapiszSmierciRozlaczonych,
+    dopiszKomunikat, zapiszPowrotDoLobby, usunPokoj
+} from "./firebase.js";
 import { state, STAN } from "./state.js";
 
 // --- LOGIKA STARTU GRY (HOST) --- //
@@ -28,15 +33,19 @@ export function rozpocznijGre(roomCode) {
             return `Brak puli rol dla ${playerNicks.length} graczy! Obslugiwana liczba graczy: ${dostepneLiczbyGraczy()}.`;
         }
 
-        // Odpalamy pierwszą fazę (Noc)
+        // Odpalamy pierwszą fazę (Noc). Czas liczymy według zegara serwera, żeby wszyscy mieli ten sam koniec fazy
         const pierwszaFaza = FAZY_GRY[FAZA.NOC];
-        zapiszStartGry(roomCode, rolyGraczy, FAZA.NOC, Date.now() + (pierwszaFaza.czasSekundy * 1000));
+        zapiszStartGry(roomCode, rolyGraczy, FAZA.NOC, state.czasSerwera() + (pierwszaFaza.czasSekundy * 1000));
         return null;
     });
 }
 
 // --- FUNKCJA PRZEŁĄCZAJĄCA FAZĘ I ROZLICZAJĄCA GŁOSOWANIE (Tylko Host) --- //
 export function zmienFaze(roomCode, kluczNowejFazy) {
+    // Bez połączenia nie zapisujemy nic: zapisy czekałyby w kolejce i mogłyby wylądować w bazie dopiero
+    // w następnej fazie
+    if (!state.online) return;
+
     const daneNowejFazy = FAZY_GRY[kluczNowejFazy];
     const room = state.room;
     if (!daneNowejFazy || !room) return;
@@ -75,9 +84,58 @@ export function zmienFaze(roomCode, kluczNowejFazy) {
 
     const zwyciezca = sprawdzZwyciezce(graczePo);
     if (zwyciezca) {
-        zapiszKoniecGry(roomCode, ofiara, wynik ? wynik.komunikat : (room.ostatni_wynik || ""), zwyciezca);
+        zapiszKoniecGry(roomCode, ofiara ? [ofiara] : [], wynik ? wynik.komunikat : (room.ostatni_wynik || ""), zwyciezca);
         return;
     }
 
-    zapiszZmianeFazy(roomCode, kluczNowejFazy, Date.now() + (daneNowejFazy.czasSekundy * 1000), wynik, sledztwa);
+    zapiszZmianeFazy(roomCode, kluczNowejFazy, state.czasSerwera() + (daneNowejFazy.czasSekundy * 1000), wynik, sledztwa);
+}
+
+// --- POWRÓT DO LOBBY PO ZAKOŃCZENIU GRY (Host) --- //
+// Cały pokój wraca do stanu "jakby gracze dopiero dołączyli" - kody wpisywać ponownie nie trzeba
+export function wrocDoLobby(roomCode) {
+    const room = state.room;
+    if (!state.online || !room || room.stan_gry !== "koniec") return;
+
+    zapiszPowrotDoLobby(roomCode, room.gracze);
+}
+
+// --- ROZŁĄCZENI GRACZE (wołane co kilka sekund z main.js przez KAŻDEGO połączonego gracza) --- //
+// Gracz rozłączony dłużej niż czasNaPowrotSek (config.js) zostaje na liście, ale jako martwy - nikt nie musi tego
+// zatwierdzać. Zapisy są takie same bez względu na to, kto je wykona, więc kilka przeglądarek naraz nie przeszkadza.
+// Po odejściu gracza sprawdzamy też, czy gra się nie skończyła (np. odszedł ostatni mafioso).
+export function rozliczRozlaczonych(roomCode) {
+    const room = state.room;
+    if (!state.online || !room || room.stan_gry !== "w_trakcie") return;
+
+    const wyrzuceni = znajdzRozlaczonychDoWyrzucenia(room.gracze, state.czasSerwera());
+    if (wyrzuceni.length === 0) return;
+
+    const graczePo = { ...room.gracze };
+    wyrzuceni.forEach((nick) => {
+        graczePo[nick] = { ...graczePo[nick], stan: STAN.MARTWY };
+    });
+
+    const zwyciezca = sprawdzZwyciezce(graczePo);
+    if (zwyciezca) {
+        zapiszKoniecGry(roomCode, wyrzuceni, null, zwyciezca);
+    } else {
+        zapiszSmierciRozlaczonych(roomCode, wyrzuceni);
+    }
+
+    // Komunikat "X opuścił grę." dopisujemy do tego, co już jest na ekranie (nic nie znika)
+    wyrzuceni.forEach((nick) => dopiszKomunikat(roomCode, `${nick} opuścił grę.`));
+}
+
+// --- HOST ODSZEDŁ NA DŁUŻEJ (wołane co kilka sekund przez każdego połączonego gracza) --- //
+// Tak jak wcześniej, gdy Host wychodził, pokój jest zamykany (wszyscy dostają komunikat i wracają do menu).
+// Różnica: Host ma czasNaPowrotSek na powrót po chwilowej utracie internetu lub wygaszeniu ekranu.
+export function zamknijPokojJesliHostOdszedl(roomCode) {
+    const room = state.room;
+    if (!state.online || !room) return;
+    if (room.stan_gry !== "w_trakcie" && room.stan_gry !== "koniec") return;
+
+    if (czyHostOdszedl(room.gracze, state.czasSerwera())) {
+        usunPokoj(roomCode);
+    }
 }

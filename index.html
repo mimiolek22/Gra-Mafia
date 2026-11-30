@@ -9,12 +9,15 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <!-- Pasek widoczny tylko wtedy, gdy w trakcie gry zniknie połączenie z serwerem (ui.js: pokazBanerOffline) -->
+    <div id="offlineBanner" class="offline-banner hidden">⚠ Brak połączenia z serwerem – próbuję wrócić do gry...</div>
+
     <h1>Witaj w Mafii online v.beta!</h1>
     <div id="loginScreen">
         <!--tworzymy pudełku pokazujace na poczatku ekran logowania zmieni sie potem na drugie z pokojem-->
         <div>
             <label>Twoj nick:</label><br>
-            <input type="text" id="nickInput" placeholder="np. Wujek">  <!--id= "" to py js mogl odszukiwac to pole i zmieniac lub pobierac-->
+            <input type="text" id="nickInput" placeholder="np. Wujek" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false">  <!--id= "" to py js mogl odszukiwac to pole i zmieniac lub pobierac-->
         </div>                                                         <!--placeholder to ten napis z przykladem wpisanego textu-->
         <br>
         <div>
@@ -23,7 +26,7 @@
         <br><hr><br>
         <div>
             <label>Kod pokoju:</label><br>
-            <input type="text" id="roomCodeInput" placeholder="np. 1234">
+            <input type="text" id="roomCodeInput" placeholder="np. 1234" maxlength="4" inputmode="numeric" autocomplete="off">
         </div>
         <br>
         <button id="btnJoin">Dolacz do gry</button>
@@ -58,13 +61,15 @@
                 <button id="btnSkipPhase" class="btn-skip">Pomiń fazę (Host)</button>
             </div>
 
-            <!-- Widoczny dopiero na końcu gry (wszyscy gracze) -->
-            <button id="btnBackToMenu" class="btn-skip hidden">Wróć do menu</button>
+            <!-- Widoczne dopiero na końcu gry: Host wraca z wszystkimi do lobby, pozostali czekają albo wychodzą do menu -->
+            <p id="endHint" class="end-hint hidden">Czekaj, aż Host wróci do lobby (albo wyjdź do menu).</p>
+            <button id="btnBackToLobby" class="btn-skip hidden">Wróć do lobby (Host)</button>
+            <button id="btnBackToMenu" class="btn-skip hidden">Wyjdź do menu</button>
         </div>
 
-        <!-- Wyniki śledztw - widoczne tylko dla Detektywa (ui.js pokazuje ten blok, gdy są wyniki) -->
+        <!-- Wynik śledztwa - widoczny tylko dla Detektywa i tylko przez chwilę (czas w js/config.js) -->
         <div id="investigationBox" class="investigation-box hidden">
-            <h3 class="investigation-title">🔍 Wyniki Twoich śledztw</h3>
+            <h3 class="investigation-title">🔍 Wynik Twojego śledztwa (zniknie za chwilę)</h3>
             <ul id="investigationList" class="investigation-list"></ul>
         </div>
 

@@ -415,3 +415,24 @@ p {
             font-weight: normal;
             color: #b0bec5;
         }
+
+/* Pasek "Brak połączenia" przyklejony do góry ekranu */
+.offline-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2000;
+    padding: 10px 14px;
+    background-color: #b71c1c;
+    color: #ffffff;
+    font-weight: bold;
+    text-align: center;
+}
+
+/* Podpowiedź na końcu gry dla graczy, którzy czekają, aż Host wróci do lobby */
+.end-hint {
+    color: #ffffff;
+    font-size: 1.2em;
+    margin: 12px 0 0 0;
+}

@@ -4,6 +4,7 @@
 // ========================================================
 import { FAZY_GRY } from "./phases.js";
 import { STAN } from "./state.js";
+import { USTAWIENIA } from "./config.js";
 import { pobierzRole, czyMozeGlosowac, czyMozeGlosowacNa, tekstPrzyciskuGlosu, czyWidziGlosy, czyWidziGlosGracza } from "./roles.js";
 
 const el = (id) => document.getElementById(id); // skrót: znajdź element po id
@@ -66,8 +67,8 @@ export function renderLobby(room) {
 
 //---EKRAN GRY---//
 // Rysuje cały ekran rozgrywki: fazę, rolę, wynik głosowania, listę graczy z przyciskami.
-// gracz = { myNick, isHost } – dane o tym, kto patrzy na ekran
-export function renderGra(room, { myNick, isHost }) {
+// gracz = { myNick, isHost, czasSerwera } – dane o tym, kto patrzy na ekran (i skąd brać czas serwera)
+export function renderGra(room, { myNick, isHost, czasSerwera = () => Date.now() }) {
     const gracze = room.gracze || {};
     const fazaKlucz = room.aktualna_faza;
     const glosy = room.glosy || {};     // głosy ZATWIERDZONE (ostateczne)
@@ -85,18 +86,27 @@ export function renderGra(room, { myNick, isHost }) {
     el("lastResultInfo").innerText = room.ostatni_wynik || "";
     pokaz("lastResultInfo", Boolean(room.ostatni_wynik)); // pusty komunikat = brak pustej ramki
 
-    // Prywatne wyniki śledztw: w bazie są zapisane pod nickiem detektywa, więc inni gracze ich nie dostają na ekran.
-    // Najnowszy wynik jest na górze listy (klucz = czas zapisu)
-    const mojeSledztwa = room.sledztwa?.[myNick] || {};
-    const kluczeSledztw = Object.keys(mojeSledztwa).sort().reverse();
+    // Prywatny wynik śledztwa: w bazie jest zapisany pod nickiem detektywa, więc inni gracze go nie dostają.
+    // Pokazujemy go tylko przez krótki czas (config.js). Potem blok znika i ekran detektywa wygląda
+    // tak samo jak ekrany innych graczy, więc nikt nie domyśli się jego roli po tym, co ma na ekranie.
+    clearTimeout(timerSledztwa);
+    const sledztwo = room.sledztwa?.[myNick];
+    const pozostaloMs = (sledztwo && sledztwo.czas)
+        ? USTAWIENIA.czasWynikuSledztwaMs - (czasSerwera() - sledztwo.czas)
+        : 0;
+
     const listaSledztw = el("investigationList");
     listaSledztw.innerHTML = "";
-    kluczeSledztw.forEach((klucz) => {
+    if (pozostaloMs > 0 && sledztwo.tekst) {
         const li = document.createElement("li");
-        li.innerText = mojeSledztwa[klucz];
+        li.innerText = sledztwo.tekst;
         listaSledztw.appendChild(li);
-    });
-    pokaz("investigationBox", kluczeSledztw.length > 0);
+        pokaz("investigationBox", true);
+        // Chowamy blok dokładnie wtedy, gdy minie czas - bez czekania na kolejną zmianę w bazie
+        timerSledztwa = setTimeout(() => pokaz("investigationBox", false), pozostaloMs);
+    } else {
+        pokaz("investigationBox", false);
+    }
 
     // --- RYSOWANIE LISTY GRACZY I PRZYCISKÓW GŁOSOWANIA --- //
     const gameList = el("gamePlayersList");
@@ -143,7 +153,8 @@ export function renderGra(room, { myNick, isHost }) {
         // Lewa strona wiersza: Nick + status + na kogo głosuje
         const infoSpan = document.createElement("span");
         const czyToJa = (nick === myNick) ? " (Ty)" : "";
-        const statusTekst = czyCelZywy ? "" : " 💀";
+        // 💀 = martwy (zostaje na liście, żeby wszyscy widzieli, kogo już nie ma), 📵 = żywy, ale rozłączony (może wrócić)
+        const statusTekst = czyCelZywy ? (gr.polaczony === false ? " 📵 (rozłączony)" : "") : " 💀";
         // Na końcu gry ujawniamy role wszystkich graczy
         const rolaTekst = koniec ? ` — ${pobierzRole(gr.rola).nazwa}` : "";
         infoSpan.innerText = `• ${nick}${czyToJa}${statusTekst}${rolaTekst}`;
@@ -198,7 +209,9 @@ export function renderGra(room, { myNick, isHost }) {
     // --- EKRAN KOŃCA GRY --- //
     el("phaseBox").classList.toggle("koniec", koniec);
     pokaz("phaseTimer", !koniec);        // zegar niepotrzebny po zakończeniu gry
-    pokaz("btnBackToMenu", koniec);      // przycisk powrotu do menu tylko na końcu gry
+    pokaz("btnBackToMenu", koniec);      // przycisk wyjścia do menu tylko na końcu gry (każdy gracz)
+    pokaz("btnBackToLobby", koniec && isHost); // powrót do lobby dla wszystkich uruchamia Host
+    pokaz("endHint", koniec && !isHost);       // pozostali czekają na Hosta (albo wychodzą do menu)
 
     if (koniec) {
         const wygrala = room.zwyciezca === "mafia" ? "MAFIA" : "MIASTO";
@@ -224,8 +237,14 @@ function dodajPlakietke(rodzic, klasa, tekst) {
     rodzic.appendChild(badge);
 }
 
+// Baner "Brak połączenia" (pokazywany, gdy telefon traci internet w trakcie gry)
+export function pokazBanerOffline(czyPokazac) {
+    pokaz("offlineBanner", czyPokazac);
+}
+
 //---ZEGAR FAZY---//
 let timerInterval = null; // przechowuje aktywny zegar odliczajacy czas
+let timerSledztwa = null; // czasomierz, który po kilku sekundach chowa wynik śledztwa detektywa
 
 export function zatrzymajZegar() {
     if (timerInterval) {
@@ -236,13 +255,14 @@ export function zatrzymajZegar() {
 
 // Uruchamia odliczanie do koniecFazyTimestamp (MM:SS). Gdy czas dobiegnie końca, woła naKoniec() dokładnie raz.
 // Decyzję "co zrobić po końcu czasu" podejmuje main.js – tutaj tylko rysujemy zegar.
-export function uruchomZegar(koniecFazyTimestamp, naKoniec) {
+// teraz() to funkcja zwracająca czas serwera (dzięki temu zegary na wszystkich telefonach pokazują to samo)
+export function uruchomZegar(koniecFazyTimestamp, naKoniec, teraz = () => Date.now()) {
     // Resetujemy poprzedni zegar, żeby nie nakładały się na siebie
     zatrzymajZegar();
 
     // Funkcja przeliczająca i rysująca pozostały czas (MM:SS)
     const aktualizujZegar = () => {
-        const pozostaloMs = koniecFazyTimestamp - Date.now();
+        const pozostaloMs = koniecFazyTimestamp - teraz();
         const pozostaloSekund = Math.max(0, Math.ceil(pozostaloMs / 1000));
 
         const minuty = String(Math.floor(pozostaloSekund / 60)).padStart(2, "0");

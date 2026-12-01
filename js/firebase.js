@@ -7,6 +7,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebas
 import { getDatabase, ref, set, get, child, remove, onDisconnect, onValue, update, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 import { STAN } from "./state.js";
 import { USTAWIENIA } from "./config.js";
+import { brakSygnaluMs, czyRozlaczony } from "./polaczenia.js";
 /*//getDatabase() - funkcja pozwalajaca na polaczenie z baza danych
 //ref (reference) – tworzy ścieżkę/adres do konkretnego miejsca w bazie
 //set – funkcja, która wysyła paczkę danych pod wskazany adres.
@@ -81,7 +82,12 @@ export async function ustawObecnoscWGrze(roomCode, nick) {
 
     await onDisconnect(pokojRef).cancel();   // anuluje lobbowe usuwanie pokoju (Host) i gracza
     await onDisconnect(graczRef).update({ polaczony: false, rozlaczony_od: serverTimestamp() });
-    await update(graczRef, { polaczony: true, rozlaczony_od: null }); // dopiero teraz zgłaszamy, że jesteśmy
+    await update(graczRef, { polaczony: true, rozlaczony_od: null, puls: serverTimestamp() }); // dopiero teraz zgłaszamy, że jesteśmy
+}
+
+// Sygnał życia: zapisuje bieżący czas serwera przy naszym graczu (wołane co kilka sekund z main.js, tylko w trakcie gry)
+export function wyslijPuls(roomCode, nick) {
+    return update(ref(db, `pokoje/${roomCode}/gracze/${nick}`), { puls: serverTimestamp() });
 }
 
 //---STWORZ NOWY POKOJ---//
@@ -194,11 +200,12 @@ export async function usunPorzuconePokoje() {
         const gracze = pokoje[kod]?.gracze || {};
         const nicki = Object.keys(gracze);
 
-        let porzucony = nicki.length === 0;
-        if (!porzucony && nicki.every((n) => gracze[n].polaczony === false)) {
-            const ostatniaObecnosc = Math.max(...nicki.map((n) => gracze[n].rozlaczony_od || 0));
-            porzucony = (teraz - ostatniaObecnosc) > limit;
-        }
+        // Porzucony = pusty albo wszyscy gracze od dawna nie dali znaku życia (sygnał życia lub czas rozłączenia).
+        // Gracze w lobby nie mają żadnego z nich (pilnuje ich "usuń przy rozłączeniu"), więc ich pokój zostaje
+        const porzucony = nicki.length === 0 || nicki.every((n) => {
+            const brak = brakSygnaluMs(gracze[n], teraz);
+            return brak !== null && brak > limit;
+        });
 
         if (porzucony) {
             await remove(ref(db, `pokoje/${kod}`));
@@ -250,6 +257,8 @@ export function zapiszStartGry(roomCode, rolyGraczy, faza, koniecFazy) {
 
     for (const nick in rolyGraczy) {
         updates[`pokoje/${roomCode}/gracze/${nick}/rola`] = rolyGraczy[nick];
+        // Sygnał życia na start - gracz, który od razu zniknie, nie zostanie "na zawsze żywy" bez żadnego sygnału
+        updates[`pokoje/${roomCode}/gracze/${nick}/puls`] = serverTimestamp();
     }
 
     // Zmieniamy status pokoju na "w_trakcie" i odpalamy pierwszą fazę (Noc)
@@ -343,16 +352,19 @@ export function dopiszKomunikat(roomCode, zdanie) {
 
 // --- POWRÓT DO LOBBY PO ZAKOŃCZENIU GRY (Host) --- //
 // Pokój wraca do stanu "jakby gracze dopiero dołączyli": role i stany wyzerowane, głosy i wyniki skasowane.
-// Gracze rozłączeni (którzy wyszli w trakcie gry) znikają z listy, pozostali zostają na swoich miejscach.
+// Gracze rozłączeni (którzy wyszli w trakcie gry, także po cichu - bez zaznaczenia przez serwer) znikają z listy,
+// pozostali zostają na swoich miejscach.
 export function zapiszPowrotDoLobby(roomCode, gracze) {
     const updates = {};
+    const teraz = czasSerwera();
 
     for (const nick in gracze) {
-        if (gracze[nick].polaczony === false) {
+        if (czyRozlaczony(gracze[nick], teraz)) {
             updates[`pokoje/${roomCode}/gracze/${nick}`] = null;
         } else {
             updates[`pokoje/${roomCode}/gracze/${nick}/rola`] = "nieprzypisana";
             updates[`pokoje/${roomCode}/gracze/${nick}/stan`] = STAN.ZYWY;
+            updates[`pokoje/${roomCode}/gracze/${nick}/puls`] = null; // w lobby sygnału życia nie wysyłamy
         }
     }
 

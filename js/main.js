@@ -5,13 +5,14 @@
 // ========================================================
 import { state } from "./state.js";
 import { USTAWIENIA } from "./config.js";
+import { czyRozlaczony } from "./polaczenia.js";
 import { FAZY_GRY } from "./phases.js";
 import { sprawdzNick, sprawdzKodPokoju } from "./nick.js";
 import { zapiszSesje, wczytajSesje, wyczyscSesje } from "./sesja.js";
 import {
     utworzPokoj, dolaczDoPokoju, wrocDoPokoju, opuscPokoj, usunPorzuconePokoje,
     nasluchujPokoju, nasluchujPolaczenia, czasSerwera,
-    ustawObecnoscLobby, ustawObecnoscWGrze, oddajGlos, zapiszWybor
+    ustawObecnoscLobby, ustawObecnoscWGrze, wyslijPuls, oddajGlos, zapiszWybor
 } from "./firebase.js";
 import {
     rozpocznijGre, zmienFaze, wrocDoLobby, rozliczRozlaczonych, zamknijPokojJesliHostOdszedl
@@ -149,6 +150,9 @@ function synchronizujZegar(room) {
 let sprzatnietoPokoje = false;
 
 nasluchujPolaczenia((online) => {
+    // Zapamiętujemy, od kiedy mamy połączenie: tuż po powrocie internetu nie oceniamy jeszcze innych graczy,
+    // bo ich sygnały życia mogą dopiero dochodzić (patrz strażnik niżej)
+    if (online && !state.online) state.onlineOd = Date.now();
     state.online = online;
     pokazBanerOffline(!online && Boolean(state.roomCode)); // pasek "Brak połączenia" tylko gdy jesteśmy w pokoju
 
@@ -169,6 +173,7 @@ nasluchujPolaczenia((online) => {
     } else if (czyGramy(room) && (room.stan_gry === "w_trakcie" || room.stan_gry === "koniec")) {
         state.obecnoscWGrze = false;
         zgloszObecnoscWGrze(room);
+        wyslijSygnalZycia();
 
         // Czas fazy mógł minąć, gdy byliśmy offline. Po chwili (gdy dojdą świeże dane) synchronizujemy zegar jeszcze raz,
         // żeby Host mógł przełączyć fazę
@@ -181,18 +186,51 @@ nasluchujPolaczenia((online) => {
     }
 });
 
+// --- SYGNAŁ ŻYCIA --- //
+// W trakcie gry (także na ekranie końca) co kilka sekund zapisujemy w bazie swój czas. Inni gracze po nim widzą,
+// że jesteśmy - nawet gdy serwer nie zauważył jeszcze zerwanego połączenia (np. po wyłączeniu Wi-Fi).
+function wyslijSygnalZycia() {
+    if (!state.online || state.ekran !== "gra" || !state.room) return;
+    if (!state.room.gracze?.[state.myNick]) return; // nie ma nas na liście - nie tworzymy "ducha" w bazie
+    wyslijPuls(state.roomCode, state.myNick).catch(() => {});
+}
+setInterval(wyslijSygnalZycia, USTAWIENIA.puls.coMs);
+
+// Po powrocie do karty (odblokowanie telefonu, przełączenie z innej aplikacji) od razu dajemy znać, że jesteśmy
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) wyslijSygnalZycia();
+});
+
 // --- STRAŻNIK ROZŁĄCZONYCH (co kilka sekund, w przeglądarce KAŻDEGO połączonego gracza) --- //
 // Rozłączeni gracze, którzy nie wrócili na czas, sami stają się martwi (nie czekamy na zatwierdzenie przez Hosta),
 // a gdy nie ma Hosta za długo, pokój się zamyka. Zapisy są takie same u wszystkich, więc nie przeszkadzają sobie.
+let podpisRozlaczonych = ""; // kto jest teraz oznaczony jako 📵 (żeby przerysować listę tylko, gdy to się zmieni)
+
 setInterval(() => {
     const room = state.room;
     if (!room || !state.online) return;
+
+    // Tuż po powrocie internetu (albo po starcie strony) dajemy innym chwilę na nadesłanie sygnałów życia,
+    // żeby nikogo nie uznać za nieobecnego tylko dlatego, że to MY dopiero wróciliśmy
+    if (Date.now() - state.onlineOd < USTAWIENIA.puls.coMs * 1.5) return;
 
     if (room.stan_gry === "w_trakcie") {
         rozliczRozlaczonych(state.roomCode);
     }
     if (!state.isHost) {
         zamknijPokojJesliHostOdszedl(state.roomCode);
+    }
+
+    // Gdy ktoś przestał dawać znaki życia, w bazie nic się nie zmienia, więc sami odświeżamy listę, żeby pojawiło się 📵
+    if (state.ekran === "gra") {
+        const teraz = state.czasSerwera();
+        const podpis = Object.keys(room.gracze || {})
+            .filter((nick) => czyRozlaczony(room.gracze[nick], teraz))
+            .sort().join("|");
+        if (podpis !== podpisRozlaczonych) {
+            podpisRozlaczonych = podpis;
+            renderGra(room, state);
+        }
     }
 }, USTAWIENIA.sprawdzanieRozlaczonychMs);
 

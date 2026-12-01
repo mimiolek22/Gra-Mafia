@@ -3,7 +3,7 @@
 // ========================================================
 export const USTAWIENIA = {
     // Jak długo (w ms) detektyw widzi wynik swojego śledztwa. Potem blok znika i jego ekran wygląda jak innych graczy
-    czasWynikuSledztwaMs: 15000,
+    czasWynikuSledztwaMs: 7000,
 
     // Ile sekund rozłączony gracz ma na powrót do gry (chwilowa utrata internetu, wygaszony ekran).
     // Po tym czasie jego przeglądarka (albo przeglądarka któregokolwiek innego gracza) sama oznacza go jako martwego
@@ -13,6 +13,12 @@ export const USTAWIENIA = {
 
     // Co ile ms każda przeglądarka sprawdza, czy komuś minął czas na powrót
     sprawdzanieRozlaczonychMs: 5000,
+
+    // Sygnał życia: w trakcie gry każda przeglądarka co coMs zapisuje w bazie swój czas. Dzięki temu inni widzą,
+    // że gracz zniknął, nawet gdy serwer jeszcze nie zauważył utraty połączenia (po wyłączeniu internetu serwer
+    // potrafi to zauważyć dopiero po kilku minutach albo wcale). Brak sygnału przez uznajZaRozlaczonegoSek
+    // = gracz dostaje 📵, a po czasNaPowrotSek jest martwy.
+    puls: { coMs: 10000, uznajZaRozlaczonegoSek: 30 },
 
     // Po ilu minutach pokój, w którym nikt nie jest połączony, jest uznawany za porzucony i sam się kasuje
     // (sprzątanie robi każda przeglądarka przy otwarciu strony i przy tworzeniu pokoju)

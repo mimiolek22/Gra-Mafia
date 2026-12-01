@@ -19,6 +19,7 @@ export const state = {
     wylaczNasluch: null,     // Funkcja odpinająca nasłuch pokoju z bazy (wołana przy powrocie do menu)
     ekran: "login",          // Który ekran widzimy: "login", "lobby" albo "gra" (żeby wiedzieć, kiedy trzeba przełączyć widok)
     online: false,           // Czy mamy teraz połączenie z bazą (aktualizowane na bieżąco w main.js)
+    onlineOd: 0,             // Od kiedy (ms) mamy połączenie - krótko po powrocie internetu nie oceniamy innych graczy
     obecnoscWGrze: false,    // Czy zgłosiliśmy już bazie, że rozłączenie w trakcie gry ma tylko oznaczyć nas jako rozłączonych
     czasSerwera: () => Date.now(), // Czas serwera w ms - main.js podmienia to na wersję z firebase.js (nie zależy od zegara telefonu)
 };

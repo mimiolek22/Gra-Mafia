@@ -5,6 +5,7 @@
 import { FAZY_GRY } from "./phases.js";
 import { STAN } from "./state.js";
 import { USTAWIENIA } from "./config.js";
+import { czyRozlaczony } from "./polaczenia.js";
 import { pobierzRole, czyMozeGlosowac, czyMozeGlosowacNa, tekstPrzyciskuGlosu, czyWidziGlosy, czyWidziGlosGracza } from "./roles.js";
 
 const el = (id) => document.getElementById(id); // skrót: znajdź element po id
@@ -154,7 +155,7 @@ export function renderGra(room, { myNick, isHost, czasSerwera = () => Date.now()
         const infoSpan = document.createElement("span");
         const czyToJa = (nick === myNick) ? " (Ty)" : "";
         // 💀 = martwy (zostaje na liście, żeby wszyscy widzieli, kogo już nie ma), 📵 = żywy, ale rozłączony (może wrócić)
-        const statusTekst = czyCelZywy ? (gr.polaczony === false ? " 📵 (rozłączony)" : "") : " 💀";
+        const statusTekst = czyCelZywy ? (czyRozlaczony(gr, czasSerwera()) ? " 📵 (rozłączony)" : "") : " 💀";
         // Na końcu gry ujawniamy role wszystkich graczy
         const rolaTekst = koniec ? ` — ${pobierzRole(gr.rola).nazwa}` : "";
         infoSpan.innerText = `• ${nick}${czyToJa}${statusTekst}${rolaTekst}`;

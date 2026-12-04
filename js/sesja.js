@@ -5,14 +5,14 @@
 // ========================================================
 const KLUCZ = "mafia_sesja";
 
-export function zapiszSesje(roomCode, nick) {
-    try { sessionStorage.setItem(KLUCZ, JSON.stringify({ roomCode, nick })); } catch (e) { /* brak dostępu = trudno */ }
+export function zapiszSesje(roomCode, nick, haslo) {
+    try { sessionStorage.setItem(KLUCZ, JSON.stringify({ roomCode, nick, haslo })); } catch (e) { /* brak dostępu = trudno */ }
 }
 
 export function wczytajSesje() {
     try {
         const s = JSON.parse(sessionStorage.getItem(KLUCZ));
-        return (s && s.roomCode && s.nick) ? s : null;
+        return (s && s.roomCode && s.nick && s.haslo) ? s : null;
     } catch (e) {
         return null;
     }

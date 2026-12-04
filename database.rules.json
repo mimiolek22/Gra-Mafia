@@ -1,0 +1,174 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "hasla": {
+      ".read": false,
+      ".write": false
+    },
+    "gry": {
+      "$haslo": {
+        "indeks": {
+          ".read": "auth != null && root.child('hasla').child($haslo).exists()",
+          "$kod": {
+            ".write": "auth != null && root.child('hasla').child($haslo).exists() && ((!data.exists() && newData.exists()) || (data.exists() && newData.exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val() === auth.uid) || (!newData.exists() && (root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val() === auth.uid || (data.exists() && now - data.val() > 280000) || (root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/uczestnicy/' + auth.uid).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pulsy/' + root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val()).exists() && now - root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pulsy/' + root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val()).val() > 55000) || !root.child('gry/' + $haslo + '/pokoje/' + $kod).exists())))",
+            ".validate": "$kod.matches(/^[0-9]{4}$/) && newData.isNumber() && newData.val() >= now - 15000 && newData.val() <= now + 15000"
+          }
+        },
+        "pokoje": {
+          "$kod": {
+            ".write": "auth != null && root.child('hasla').child($haslo).exists() && ((!data.exists() && newData.child('pub').child('host_uid').val() === auth.uid && root.child('gry/' + $haslo + '/indeks/' + $kod).exists()) || (!newData.exists() && (root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val() === auth.uid || (root.child('gry/' + $haslo + '/indeks/' + $kod).exists() && now - root.child('gry/' + $haslo + '/indeks/' + $kod).val() > 280000) || (root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/uczestnicy/' + auth.uid).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pulsy/' + root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val()).exists() && now - root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pulsy/' + root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val()).val() > 55000))))",
+            ".validate": "newData.hasChild('pub') && $kod.matches(/^[0-9]{4}$/)",
+            "pub": {
+              ".read": "auth != null && root.child('hasla').child($haslo).exists()",
+              ".write": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val() === auth.uid",
+              "host_uid": {
+                ".validate": "newData.isString() && newData.val().length <= 128 && (!data.exists() || newData.val() === data.val())"
+              },
+              "host_nick": {
+                ".validate": "newData.isString() && newData.val().length <= 64 && (!data.exists() || newData.val() === data.val())"
+              },
+              "stan_gry": {
+                ".validate": "newData.isString() && (newData.val() === 'lobby' || newData.val() === 'w_trakcie' || newData.val() === 'koniec')"
+              },
+              "aktualna_faza": {
+                ".validate": "newData.isString() && (newData.val() === 'noc' || newData.val() === 'dzien_dyskusja' || newData.val() === 'dzien_glosowanie')"
+              },
+              "koniec_fazy": {
+                ".validate": "newData.isNumber()"
+              },
+              "ostatni_wynik": {
+                ".validate": "newData.isString() && newData.val().length <= 600"
+              },
+              "zwyciezca": {
+                ".validate": "newData.isString() && (newData.val() === 'mafia' || newData.val() === 'miasto')"
+              },
+              "role_koniec": {
+                "$nick": {
+                  ".validate": "newData.isString() && newData.val().length <= 30"
+                }
+              },
+              "gracze": {
+                "$nick": {
+                  ".write": "auth != null && root.child('hasla').child($haslo).exists() && ((!data.exists() && newData.child('uid').val() === auth.uid && !root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/uczestnicy/' + auth.uid).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/stan_gry').val() === 'lobby') || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
+                  ".validate": "newData.hasChildren(['uid', 'czy_jest_hostem', 'stan']) && $nick.length <= 64",
+                  "uid": {
+                    ".validate": "newData.isString() && newData.val().length <= 128"
+                  },
+                  "czy_jest_hostem": {
+                    ".validate": "newData.isBoolean() && newData.val() === (newData.parent().parent().parent().child('host_uid').val() === newData.parent().child('uid').val())"
+                  },
+                  "stan": {
+                    ".validate": "newData.val() === 'zywy' || newData.val() === 'martwy'"
+                  },
+                  "polaczony": {
+                    ".write": "auth != null && root.child('hasla').child($haslo).exists() && data.parent().child('uid').val() === auth.uid",
+                    ".validate": "newData.isBoolean()"
+                  },
+                  "rozlaczony_od": {
+                    ".write": "auth != null && root.child('hasla').child($haslo).exists() && data.parent().child('uid').val() === auth.uid",
+                    ".validate": "newData.isNumber() && newData.val() === now"
+                  },
+                  "$inne": {
+                    ".validate": false
+                  }
+                }
+              },
+              "uczestnicy": {
+                "$uid": {
+                  ".write": "auth != null && root.child('hasla').child($haslo).exists() && $uid === auth.uid",
+                  ".validate": "newData.isString() && newData.val().length <= 64 && newData.parent().parent().child('gracze').child(newData.val()).child('uid').val() === $uid"
+                }
+              },
+              "glosy": {
+                "$nick": {
+                  ".write": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/uid').val() === auth.uid && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/stan').val() === 'zywy' && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/aktualna_faza').val() === 'dzien_glosowanie' && !data.exists() && newData.exists()",
+                  ".validate": "newData.isString() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + newData.val()).exists()"
+                }
+              },
+              "wstepne": {
+                "$nick": {
+                  ".write": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/uid').val() === auth.uid && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/stan').val() === 'zywy' && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/aktualna_faza').val() === 'dzien_glosowanie'",
+                  ".validate": "newData.isString() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + newData.val()).exists()"
+                }
+              },
+              "$inne": {
+                ".validate": false
+              }
+            },
+            "tajne": {
+              ".read": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val() === auth.uid",
+              ".write": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/host_uid').val() === auth.uid",
+              "role": {
+                "$uid": {
+                  ".read": "auth != null && root.child('hasla').child($haslo).exists() && $uid === auth.uid",
+                  ".validate": "newData.isString() && newData.val().length <= 30"
+                }
+              },
+              "mafia": {
+                ".read": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/tajne/role/' + auth.uid).val() === 'mafia'",
+                "$nick": {
+                  "wstepny": {
+                    ".write": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/uid').val() === auth.uid && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/stan').val() === 'zywy' && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/aktualna_faza').val() === 'noc' && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/tajne/role/' + auth.uid).val() === 'mafia'",
+                    ".validate": "newData.isString() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + newData.val() + '/stan').val() === 'zywy'"
+                  },
+                  "ostateczny": {
+                    ".write": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/uid').val() === auth.uid && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/stan').val() === 'zywy' && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/aktualna_faza').val() === 'noc' && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/tajne/role/' + auth.uid).val() === 'mafia' && !data.exists() && newData.exists()",
+                    ".validate": "newData.isString() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + newData.val() + '/stan').val() === 'zywy'"
+                  },
+                  "$inne": {
+                    ".validate": false
+                  }
+                }
+              },
+              "ruchy": {
+                "$nick": {
+                  ".read": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/uid').val() === auth.uid",
+                  "wstepny": {
+                    ".write": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/uid').val() === auth.uid && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/stan').val() === 'zywy' && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/aktualna_faza').val() === 'noc'",
+                    ".validate": "newData.isString() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + newData.val() + '/stan').val() === 'zywy'"
+                  },
+                  "ostateczny": {
+                    ".write": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/uid').val() === auth.uid && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/stan').val() === 'zywy' && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/aktualna_faza').val() === 'noc' && !data.exists() && newData.exists()",
+                    ".validate": "newData.isString() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + newData.val() + '/stan').val() === 'zywy'"
+                  },
+                  "$inne": {
+                    ".validate": false
+                  }
+                }
+              },
+              "sledztwa": {
+                "$nick": {
+                  ".read": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/gracze/' + $nick + '/uid').val() === auth.uid",
+                  ".validate": "newData.hasChildren(['tekst', 'czas'])",
+                  "tekst": {
+                    ".validate": "newData.isString() && newData.val().length <= 300"
+                  },
+                  "czas": {
+                    ".validate": "newData.isNumber()"
+                  },
+                  "$inne": {
+                    ".validate": false
+                  }
+                }
+              },
+              "$inne": {
+                ".validate": false
+              }
+            },
+            "pulsy": {
+              ".read": "auth != null && root.child('hasla').child($haslo).exists() && root.child('gry/' + $haslo + '/pokoje/' + $kod + '/pub/uczestnicy/' + auth.uid).exists()",
+              "$uid": {
+                ".write": "auth != null && root.child('hasla').child($haslo).exists() && $uid === auth.uid",
+                ".validate": "newData.isNumber() && newData.val() >= now - 15000 && newData.val() <= now + 15000"
+              }
+            },
+            "$inne": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -74,3 +74,15 @@ export function sprawdzKodPokoju(surowy) {
     if (!/^\d{4}$/.test(kod)) return { ok: false, blad: "Kod pokoju to 4 cyfry!" };
     return { ok: true, kod };
 }
+
+// Hasło dostępu do gry: musi pasować do tego, co wpisałeś w liście hasla/ w konsoli Firebase. Używamy go jako części
+// ścieżki w bazie, więc obowiązują te same zakazane znaki co w nickach (. $ # [ ] / \\) oraz brak znaków sterujących
+export function sprawdzHaslo(surowe) {
+    const haslo = String(surowe ?? "").trim();
+    if (haslo === "") return { ok: false, blad: "Podaj haslo dostepu do gry!" };
+    if (haslo.length > 64) return { ok: false, blad: "Haslo jest za dlugie (maks. 64 znaki)!" };
+    if (ZABRONIONE_W_BAZIE.test(haslo) || /[\u0000-\u001F\u007F]/.test(haslo)) {
+        return { ok: false, blad: "Haslo nie moze zawierac znakow: . $ # [ ] / \\ ani znakow sterujacych!" };
+    }
+    return { ok: true, haslo };
+}

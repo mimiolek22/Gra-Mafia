@@ -16,6 +16,11 @@
     <div id="loginScreen">
         <!--tworzymy pudełku pokazujace na poczatku ekran logowania zmieni sie potem na drugie z pokojem-->
         <div>
+            <label>Haslo dostepu:</label><br>
+            <input type="password" id="hasloInput" placeholder="haslo od tworcy gry" maxlength="64" autocomplete="off">  <!--haslo podaje tworca gry; bez niego nie da sie ani zalozyc, ani dolaczyc do pokoju-->
+        </div>
+        <br>
+        <div>
             <label>Twoj nick:</label><br>
             <input type="text" id="nickInput" placeholder="np. Wujek" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false">  <!--id= "" to py js mogl odszukiwac to pole i zmieniac lub pobierac-->
         </div>                                                         <!--placeholder to ten napis z przykladem wpisanego textu-->

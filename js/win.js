@@ -15,7 +15,7 @@ export function sprawdzZwyciezce(gracze) {
     for (const nick in gracze) {
         const g = gracze[nick];
         if (g.stan !== STAN.ZYWY) continue;           // martwych nie liczymy
-        if (g.rola === "nieprzypisana") continue;     // ktoś, kto dołączył już po starcie gry, nie bierze udziału
+        if (!g.rola || g.rola === "nieprzypisana") continue; // ktoś bez roli (dołączył po starcie gry) nie bierze udziału
 
         if (pobierzRole(g.rola).druzyna === "mafia") zywaMafia++;
         else zywiInni++;

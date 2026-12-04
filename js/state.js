@@ -17,6 +17,11 @@ export const state = {
     trwaZmianaFazy: false,   // Zabezpieczenie przed podwójnym przeliczeniem głosów
     ostatniKoniecFazy: null, // Znacznik końca fazy, dla której już uruchomiliśmy zegar (zegar startuje tylko gdy się zmieni)
     wylaczNasluch: null,     // Funkcja odpinająca nasłuch pokoju z bazy (wołana przy powrocie do menu)
+    uid: "",                // Numer tego gracza nadany przez anonimowe logowanie (po nim baza rozpoznaje właściciela danych)
+    haslo: "",              // Hasło dostępu do gry (podane przy logowaniu)
+    zrodla: null,            // Dane pokoju z osobnych nasłuchów (publiczne, sygnały życia, moja rola, ruchy...) - składa je dane.js
+    pelny: null,             // PEŁNY widok pokoju z rolami wszystkich - tylko u Hosta, tylko do liczenia gry (nigdy do wyświetlania)
+    ostatniPodpis: "",       // Odcisk ostatnio narysowanego widoku (żeby nie przerysowywać ekranu bez potrzeby)
     ekran: "login",          // Który ekran widzimy: "login", "lobby" albo "gra" (żeby wiedzieć, kiedy trzeba przełączyć widok)
     online: false,           // Czy mamy teraz połączenie z bazą (aktualizowane na bieżąco w main.js)
     onlineOd: 0,             // Od kiedy (ms) mamy połączenie - krótko po powrocie internetu nie oceniamy innych graczy

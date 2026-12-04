@@ -6,7 +6,7 @@ import { FAZY_GRY } from "./phases.js";
 import { STAN } from "./state.js";
 import { USTAWIENIA } from "./config.js";
 import { czyRozlaczony } from "./polaczenia.js";
-import { pobierzRole, czyMozeGlosowac, czyMozeGlosowacNa, tekstPrzyciskuGlosu, czyWidziGlosy, czyWidziGlosGracza } from "./roles.js";
+import { pobierzRole, czyMozeGlosowac, czyMozeGlosowacNa, tekstPrzyciskuGlosu, czyWidziGlosy } from "./roles.js";
 
 const el = (id) => document.getElementById(id); // skrót: znajdź element po id
 
@@ -125,9 +125,8 @@ export function renderGra(room, { myNick, isHost, czasSerwera = () => Date.now()
         for (const glosujacy in gracze) {
             if (gracze[glosujacy].stan !== STAN.ZYWY) continue;
 
-            // W nocy widzimy tylko wybory graczy z tą samą akcją (mafia widzi mafię, ale nie wybór lekarza)
-            if (!czyWidziGlosGracza(mojaRola, pobierzRole(gracze[glosujacy].rola), fazaKlucz)) continue;
-
+            // Dane o głosach dostajemy już przefiltrowane przez bazę (w nocy mafia dostaje tylko wybory mafii, inni nic),
+            // więc nie trzeba tu sprawdzać ról innych graczy - zresztą ich role są przed nami ukryte
             if (glosy[glosujacy]) {
                 (zatwierdzoneNa[glosy[glosujacy]] ||= []).push(glosujacy);
             } else if (wstepne[glosujacy]) {

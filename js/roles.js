@@ -107,14 +107,6 @@ export function czyWidziGlosy(rola, faza) {
     return rola.widziGlosy.includes(faza);
 }
 
-// 5. Czy widz może zobaczyć wybór KONKRETNEGO gracza? W dzień - każdy każdego,
-// a w nocy tylko ci, którzy wykonują tę samą akcję (mafia widzi mafię, ale nie widzi np. wyboru lekarza)
-export function czyWidziGlosGracza(rolaPatrzacego, rolaGlosujacego, faza) {
-    if (!czyWidziGlosy(rolaPatrzacego, faza)) return false;
-    if (faza === FAZA.NOC) return rolaPatrzacego.akcjaNocna === rolaGlosujacego.akcjaNocna;
-    return true;
-}
-
 // --- SŁOWNIK PUL RÓL DLA KONKRETNEJ LICZBY GRACZY --- //
 // W puli wpisujesz tylko role specjalne - reszta miejsc zostanie automatycznie dopełniona Obywatelami
 export const PULE_ROL = {

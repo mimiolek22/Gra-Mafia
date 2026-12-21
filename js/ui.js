@@ -2,11 +2,15 @@
 // UI.JS – wszystko, co dotyka strony (DOM): ekrany, listy graczy, zegar, okno potwierdzenia.
 // Ten plik NIE zna Firebase i nie podejmuje decyzji w grze – tylko rysuje to, co dostanie.
 // ========================================================
-import { FAZY_GRY } from "./phases.js";
+import { FAZA, FAZY_GRY } from "./phases.js";
 import { STAN } from "./state.js";
 import { USTAWIENIA } from "./config.js";
 import { czyRozlaczony } from "./polaczenia.js";
-import { pobierzRole, czyMozeGlosowac, czyMozeGlosowacNa, tekstPrzyciskuGlosu, czyWidziGlosy } from "./roles.js";
+import {
+    pobierzRole, czyMozeGlosowac, czyMozeGlosowacNa, tekstPrzyciskuGlosu, czyWidziGlosy,
+    DRUZYNY, opisRoli, wszystkieRole, skladRol, dostepneLiczbyGraczyLista
+} from "./roles.js";
+import { ZASADY } from "./zasady.js";
 
 const el = (id) => document.getElementById(id); // skrót: znajdź element po id
 
@@ -47,6 +51,7 @@ export function pokazLobby(roomCode, isHost) {
     }
 
     pokaz("btnStartGame", isHost); //jesli host pokaz przycisk startu
+    pokaz("lblNarrator", isHost); // głos narratora ma sens tylko na telefonie Hosta
 }
 
 // Rysuje listę graczy w lobby (room - obiekt pokoju z bazy)
@@ -78,6 +83,7 @@ export function renderGra(room, { myNick, isHost, czasSerwera = () => Date.now()
 
     // Rola tego gracza (nieznana rola = Obywatel)
     const mojaRola = pobierzRole(gracze[myNick]?.rola);
+    odswiezUmiejetnosc(gracze[myNick]?.rola); // okno "Umiejętność" po prawej stronie (tylko opis własnej roli)
 
     // Wyświetlamy dane o roli (kolor i rozmiar bierze z CSS)
     el("myRoleTitle").innerText = "Jesteś: " + mojaRola.nazwa.toUpperCase();
@@ -134,7 +140,8 @@ export function renderGra(room, { myNick, isHost, czasSerwera = () => Date.now()
             }
         }
     }
-    const mogeGlosowac = !koniec && czyMozeGlosowac(mojaRola, fazaKlucz, mojStanZywy);
+    // W nocy rola może wykonać ruch tylko w swojej turze (room.tura)
+    const mogeGlosowac = !koniec && czyMozeGlosowac(mojaRola, fazaKlucz, mojStanZywy, room.tura);
     const juzGlosowalem = Boolean(glosy[myNick]); // głos jest ostateczny - po oddaniu nie można go zmienić
 
     // Mój niezatwierdzony wybór bierzemy z bazy (a nie z pamięci przeglądarki) - dzięki temu widzą go też inni,
@@ -171,7 +178,7 @@ export function renderGra(room, { myNick, isHost, czasSerwera = () => Date.now()
         li.appendChild(infoSpan);
 
         // Prawa strona wiersza: Przycisk głosowania (decyduje rola z roles.js)
-        if (mogeGlosowac && czyMozeGlosowacNa(mojaRola, fazaKlucz, myNick, nick, czyCelZywy)) {
+        if (mogeGlosowac && czyMozeGlosowacNa(mojaRola, fazaKlucz, myNick, nick, czyCelZywy, room.tura)) {
             const czyWybrany = (glosy[myNick] === nick);
 
             if (czyWybrany) {
@@ -206,6 +213,14 @@ export function renderGra(room, { myNick, isHost, czasSerwera = () => Date.now()
     // Pokazujemy przycisk pomijania fazy tylko Hostowi (i tylko w trakcie gry)
     pokaz("hostGameControls", isHost && !koniec);
 
+    // --- TURY NOCNE --- //
+    // Wszyscy widzą neutralne "Tura X z Y" (bez nazw ról), a gracz, którego rola właśnie się budzi, dostaje wyraźny sygnał
+    const nocnaTura = !koniec && fazaKlucz === FAZA.NOC && Boolean(room.tura);
+    const tury = room.tury || [];
+    el("turaInfo").innerText = nocnaTura ? `Tura ${tury.indexOf(room.tura) + 1} z ${tury.length}` : "";
+    pokaz("turaInfo", nocnaTura && tury.length > 0);
+    pokaz("turaBanner", nocnaTura && mojStanZywy && mojaRola.tura === room.tura);
+
     // --- EKRAN KOŃCA GRY --- //
     el("phaseBox").classList.toggle("koniec", koniec);
     pokaz("phaseTimer", !koniec);        // zegar niepotrzebny po zakończeniu gry
@@ -235,6 +250,106 @@ function dodajPlakietke(rodzic, klasa, tekst) {
     badge.classList.add("vote-badge", klasa);
     badge.innerText = tekst;
     rodzic.appendChild(badge);
+}
+
+//---ROZWIJANE OKNA: "ZASADY I ROLE" (lobby) ORAZ "UMIEJĘTNOŚĆ" (w trakcie gry)---//
+// Tworzy element z klasą i tekstem (tekst wstawiamy przez innerText, więc żadna treść nie jest traktowana jak HTML)
+function tworz(tag, klasa, tekst) {
+    const element = document.createElement(tag);
+    if (klasa) element.classList.add(klasa);
+    if (tekst !== undefined) element.innerText = tekst;
+    return element;
+}
+
+// Wiersz "Etykieta: tekst" (etykieta wyróżniona)
+function wierszOpisu(etykieta, tekst) {
+    const p = tworz("p", "rola-opis");
+    p.appendChild(tworz("span", "etykieta", etykieta + ": "));
+    p.appendChild(tworz("span", null, tekst));
+    return p;
+}
+
+// Wypełnia okno "Zasady i role" w lobby: zasady z zasady.js, wszystkie role (z roles.js) i skład ról dla liczby graczy.
+// Wołane raz przy starcie strony - treść bierze się z danych, więc nowa rola pojawi się tu sama
+export function wypelnijZasady() {
+    const kontener = el("zasadyTresc");
+    kontener.innerHTML = "";
+
+    kontener.appendChild(tworz("p", "zasady-wstep", ZASADY.wstep));
+    for (const sekcja of ZASADY.sekcje) {
+        kontener.appendChild(tworz("h4", "zasady-naglowek", sekcja.tytul));
+        const lista = tworz("ul", "zasady-lista");
+        sekcja.punkty.forEach((punkt) => lista.appendChild(tworz("li", null, punkt)));
+        kontener.appendChild(lista);
+    }
+
+    // Role pogrupowane według drużyn (w kolejności z DRUZYNY)
+    kontener.appendChild(tworz("h4", "zasady-naglowek", "Role"));
+    const role = wszystkieRole();
+    for (const klucz of Object.keys(DRUZYNY)) {
+        const naleza = role.filter((r) => r.druzyna === klucz);
+        if (naleza.length === 0) continue;
+
+        kontener.appendChild(tworz("h5", "zasady-druzyna", `Frakcja: ${DRUZYNY[klucz].nazwa}`));
+        naleza.forEach((rola) => {
+            const karta = tworz("div", "rola-karta");
+            karta.appendChild(tworz("div", "rola-karta-nazwa", rola.nazwa));
+            karta.appendChild(wierszOpisu("Cel", rola.cel));
+            karta.appendChild(wierszOpisu("Umiejętność", rola.umiejetnosc));
+            kontener.appendChild(karta);
+        });
+    }
+
+    // Skład ról: zestaw jest stały dla danej liczby graczy (roles.js, PULE_ROL), więc jest jawny dla wszystkich
+    kontener.appendChild(tworz("h4", "zasady-naglowek", "Skład ról według liczby graczy"));
+    const sklady = tworz("ul", "zasady-lista");
+    dostepneLiczbyGraczyLista().forEach((liczba) => {
+        const opis = skladRol(liczba).map((r) => `${r.nazwa} ×${r.ilosc}`).join(", ");
+        sklady.appendChild(tworz("li", null, `${liczba} graczy: ${opis}`));
+    });
+    kontener.appendChild(sklady);
+}
+
+// Okno "Umiejętność" po prawej stronie ekranu gry: tylko opis własnej roli (frakcja, cel, umiejętność).
+// Treść przebudowujemy tylko wtedy, gdy zmieniła się rola, żeby nie zamykać okna ani nie psuć przewijania
+let rolaWOknieUmiejetnosci = null;
+
+export function odswiezUmiejetnosc(rolaKlucz) {
+    if (!rolaKlucz || rolaKlucz === "nieprzypisana") {
+        pokaz("umiejetnoscPanel", false);
+        rolaWOknieUmiejetnosci = null;
+        return;
+    }
+    pokaz("umiejetnoscPanel", true);
+    if (rolaKlucz === rolaWOknieUmiejetnosci) return;
+    rolaWOknieUmiejetnosci = rolaKlucz;
+
+    const opis = opisRoli(rolaKlucz);
+    const tresc = el("umiejetnoscTresc");
+    tresc.innerHTML = "";
+    tresc.appendChild(tworz("div", "rola-karta-nazwa", opis.nazwa));
+    tresc.appendChild(wierszOpisu("Frakcja", opis.frakcja));
+    tresc.appendChild(wierszOpisu("Cel", opis.cel));
+    tresc.appendChild(wierszOpisu("Umiejętność", opis.umiejetnosc));
+}
+
+//---USTAWIENIA DŹWIĘKU I WIBRACJI (lobby)---//
+// Ustawia pola formularza według zapisanych ustawień
+export function ustawFormularzDzwieku(ustawienia) {
+    el("chkWibracje").checked = ustawienia.wibracje;
+    el("chkNarrator").checked = ustawienia.narrator;
+}
+
+// Podpina formularz: naZmiane(ustawienia) po zmianie pola, naTest(ustawienia) po kliknięciu testu
+export function podepnijFormularzDzwieku({ naZmiane, naTest }) {
+    const odczytaj = () => ({ wibracje: el("chkWibracje").checked, narrator: el("chkNarrator").checked });
+    el("chkWibracje").addEventListener("change", () => naZmiane(odczytaj()));
+    el("chkNarrator").addEventListener("change", () => naZmiane(odczytaj()));
+    el("btnTestDzwieku").addEventListener("click", () => naTest(odczytaj()));
+}
+
+export function pokazInfoDzwieku(tekst) {
+    el("infoDzwieku").innerText = tekst;
 }
 
 // Baner "Brak połączenia" (pokazywany, gdy telefon traci internet w trakcie gry)

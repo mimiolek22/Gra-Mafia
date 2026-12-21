@@ -21,3 +21,19 @@ export function wczytajSesje() {
 export function wyczyscSesje() {
     try { sessionStorage.removeItem(KLUCZ); } catch (e) { /* j.w. */ }
 }
+
+// --- USTAWIENIA DŹWIĘKU I WIBRACJI (też tylko dla tej karty) --- //
+const KLUCZ_USTAWIEN = "mafia_ustawienia";
+const DOMYSLNE_USTAWIENIA = { wibracje: true, narrator: true };
+
+export function wczytajUstawieniaDzwieku() {
+    try {
+        return { ...DOMYSLNE_USTAWIENIA, ...JSON.parse(sessionStorage.getItem(KLUCZ_USTAWIEN)) };
+    } catch (e) {
+        return { ...DOMYSLNE_USTAWIENIA };
+    }
+}
+
+export function zapiszUstawieniaDzwieku(ustawienia) {
+    try { sessionStorage.setItem(KLUCZ_USTAWIEN, JSON.stringify(ustawienia)); } catch (e) { /* j.w. */ }
+}

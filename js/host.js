@@ -6,18 +6,28 @@
 // ========================================================
 import { FAZA, FAZY_GRY } from "./phases.js";
 import { przydzielRole, dostepneLiczbyGraczy } from "./roles.js";
+import { zbudujHarmonogramNocy, nastepnaTura, czasTurySek, turaRoli } from "./tury.js";
 import { wylonOfiare } from "./votes.js";
 import { rozliczNoc } from "./night.js";
 import { sprawdzZwyciezce } from "./win.js";
 import { znajdzRozlaczonychDoWyrzucenia, czyHostOdszedl } from "./polaczenia.js";
 import {
-    pobierzGraczy, zapiszStartGry, zapiszZmianeFazy, zapiszKoniecGry, zapiszSmierciRozlaczonych,
+    pobierzGraczy, zapiszStartGry, zapiszZmianeFazy, zapiszTure, zapiszKoniecGry, zapiszSmierciRozlaczonych,
     dopiszKomunikat, zapiszPowrotDoLobby, usunPokoj
 } from "./firebase.js";
 import { state, STAN } from "./state.js";
 
 // Odrzucony zapis (np. reguły bazy odmówiły) trafia do konsoli, zamiast znikać po cichu
 const bladZapisu = (e) => console.warn("Zapis Hosta odrzucony:", e?.message || e);
+
+// Przygotowuje noc: harmonogram tur dla danego numeru nocy, pierwszą turę i czas jej trwania w sekundach.
+// Tury ról, których nie ma w grze, są pominięte; gdy nie ma żadnej tury, noc trwa tyle, co zapasowy czas fazy
+function przygotujNoc(rolyGraczy, numerNocy) {
+    const tury = zbudujHarmonogramNocy(rolyGraczy, numerNocy);
+    const tura = tury[0] || null;
+    const czasSek = tura ? czasTurySek(tura) : FAZY_GRY[FAZA.NOC].czasSekundy;
+    return { nocNr: numerNocy, tury, tura, czasSek };
+}
 
 // { nick: rola } dla wszystkich graczy, którzy rolę mają (ujawniane na końcu gry)
 function rolyWszystkich(gracze) {
@@ -50,9 +60,13 @@ export function rozpocznijGre(roomCode) {
         const uidyGraczy = {};
         playerNicks.forEach((nick) => { uidyGraczy[nick] = gracze[nick].uid; });
 
-        // Odpalamy pierwszą fazę (Noc). Czas liczymy według zegara serwera, żeby wszyscy mieli ten sam koniec fazy
-        const pierwszaFaza = FAZY_GRY[FAZA.NOC];
-        return zapiszStartGry(roomCode, rolyGraczy, uidyGraczy, FAZA.NOC, state.czasSerwera() + (pierwszaFaza.czasSekundy * 1000))
+        // Odpalamy pierwszą fazę (Noc) i jej pierwszą turę. Czas liczymy według zegara serwera,
+        // żeby wszyscy mieli ten sam koniec tury
+        const noc = przygotujNoc(rolyGraczy, 1);
+        const turyGraczy = {};
+        playerNicks.forEach((nick) => { turyGraczy[nick] = turaRoli(rolyGraczy[nick]); });
+
+        return zapiszStartGry(roomCode, rolyGraczy, uidyGraczy, FAZA.NOC, state.czasSerwera() + (noc.czasSek * 1000), { ...noc, turyGraczy })
             .then(() => null);
     });
 }
@@ -105,7 +119,39 @@ export function zmienFaze(roomCode, kluczNowejFazy) {
         return;
     }
 
-    zapiszZmianeFazy(roomCode, kluczNowejFazy, state.czasSerwera() + (daneNowejFazy.czasSekundy * 1000), wynik, sledztwa).catch(bladZapisu);
+    // Zaczyna się noc: nowy numer nocy, harmonogram tur z ról w grze (także martwych) i czas pierwszej tury
+    let noc = null;
+    let czasSek = daneNowejFazy.czasSekundy;
+    if (kluczNowejFazy === FAZA.NOC) {
+        const rolyGraczy = {};
+        for (const nick in room.gracze) rolyGraczy[nick] = room.gracze[nick].rola;
+        const przygotowana = przygotujNoc(rolyGraczy, (room.noc_nr || 0) + 1);
+        noc = { nocNr: przygotowana.nocNr, tury: przygotowana.tury, tura: przygotowana.tura };
+        czasSek = przygotowana.czasSek;
+    }
+
+    zapiszZmianeFazy(roomCode, kluczNowejFazy, state.czasSerwera() + (czasSek * 1000), wynik, sledztwa, noc).catch(bladZapisu);
+}
+
+// --- NASTĘPNY KROK (koniec tury albo fazy) --- //
+// Wołane, gdy minie czas albo Host kliknie "Pomiń". W nocy przechodzi do następnej tury; po ostatniej turze
+// (albo w dzień) przechodzi do następnej fazy, a przy tym rozlicza ruchy lub głosy
+export function nastepnyKrok(roomCode) {
+    if (!state.online) return;
+
+    const room = state.pelny;
+    if (!room) return;
+
+    if (room.aktualna_faza === FAZA.NOC && room.tura) {
+        const nastepna = nastepnaTura(room.tury || [], room.tura);
+        if (nastepna) {
+            zapiszTure(roomCode, nastepna, state.czasSerwera() + (czasTurySek(nastepna) * 1000)).catch(bladZapisu);
+            return;
+        }
+    }
+
+    const daneFazy = FAZY_GRY[room.aktualna_faza];
+    if (daneFazy) zmienFaze(roomCode, daneFazy.nastepna);
 }
 
 // --- POWRÓT DO LOBBY PO ZAKOŃCZENIU GRY (Host) --- //

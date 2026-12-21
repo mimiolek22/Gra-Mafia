@@ -403,14 +403,21 @@ export function pobierzGraczy(roomCode) {
 
 // --- ZAPIS STARTU GRY --- //
 // rolyGraczy: { nick: "rola" }, uidyGraczy: { nick: uid }, faza: klucz pierwszej fazy, koniecFazy: timestamp końca
-export function zapiszStartGry(roomCode, rolyGraczy, uidyGraczy, faza, koniecFazy) {
+// noc: { nocNr, tury: [klucze tur], tura: klucz pierwszej tury albo null, turyGraczy: { nick: klucz tury roli albo null } }
+export function zapiszStartGry(roomCode, rolyGraczy, uidyGraczy, faza, koniecFazy, noc) {
     // Przygotowujemy paczkę zmian (updates) do wysłania do bazy
     const updates = {};
 
     // Role są prywatne: każdy gracz dostaje swoją pod własnym numerem (uid), a czyta ją tylko on i Host
     for (const nick in rolyGraczy) {
         updates[`${P(roomCode)}/tajne/role/${uidyGraczy[nick]}`] = rolyGraczy[nick];
+        // Tura nocna roli (też prywatnie): na jej podstawie reguły bazy wiedzą, kiedy dany gracz może wykonać ruch
+        updates[`${P(roomCode)}/tajne/tura_roli/${uidyGraczy[nick]}`] = (noc.turyGraczy || {})[nick] || null;
     }
+    // Tury nocy (jawne: skład ról jest znany, a kolejność tur i tak słychać w narracji)
+    updates[`${P(roomCode)}/pub/noc_nr`] = noc.nocNr;
+    updates[`${P(roomCode)}/pub/tury`] = noc.tury && noc.tury.length ? noc.tury : null;
+    updates[`${P(roomCode)}/pub/tura`] = noc.tura || null;
 
     // Zmieniamy status pokoju na "w_trakcie" i odpalamy pierwszą fazę (Noc)
     updates[`${P(roomCode)}/pub/stan_gry`] = "w_trakcie";
@@ -435,7 +442,8 @@ export function zapiszStartGry(roomCode, rolyGraczy, uidyGraczy, faza, koniecFaz
 // wynik: null (poprzednia faza nie była rozliczana - nie ruszamy ostatniego wyniku)
 //        albo { ofiara: nick lub null, komunikat: "tekst" }
 // sledztwa: null albo { nickDetektywa: "tekst wyniku" } - zapisujemy je prywatnie pod nickiem detektywa
-export function zapiszZmianeFazy(roomCode, nowaFaza, koniecFazy, wynik, sledztwa) {
+// noc: null (nowa faza to dzień) albo { nocNr, tury, tura } (zaczyna się noc)
+export function zapiszZmianeFazy(roomCode, nowaFaza, koniecFazy, wynik, sledztwa, noc) {
     const updates = {};
 
     if (wynik) {
@@ -461,7 +469,25 @@ export function zapiszZmianeFazy(roomCode, nowaFaza, koniecFazy, wynik, sledztwa
     updates[`${P(roomCode)}/pub/aktualna_faza`] = nowaFaza;
     updates[`${P(roomCode)}/pub/koniec_fazy`] = koniecFazy;
 
+    // Noc dostaje swój numer i harmonogram tur; poza nocą nie ma aktywnej tury
+    if (noc) {
+        updates[`${P(roomCode)}/pub/noc_nr`] = noc.nocNr;
+        updates[`${P(roomCode)}/pub/tury`] = noc.tury && noc.tury.length ? noc.tury : null;
+        updates[`${P(roomCode)}/pub/tura`] = noc.tura || null;
+    } else {
+        updates[`${P(roomCode)}/pub/tura`] = null;
+    }
+
     return update(ref(db), updates);
+}
+
+// --- ZAPIS ZMIANY TURY W NOCY (Host) --- //
+// Ruchy nocne nie są czyszczone: rozstrzyga je dopiero koniec ostatniej tury. koniecTury - timestamp końca nowej tury
+export function zapiszTure(roomCode, tura, koniecTury) {
+    return update(ref(db), {
+        [`${P(roomCode)}/pub/tura`]: tura,
+        [`${P(roomCode)}/pub/koniec_fazy`]: koniecTury,
+    });
 }
 
 // --- ZAPIS KOŃCA GRY --- //
@@ -489,6 +515,7 @@ export function zapiszKoniecGry(roomCode, ofiary, komunikat, zwyciezca, roleKoni
     updates[`${P(roomCode)}/tajne/mafia`] = null;
     updates[`${P(roomCode)}/tajne/ruchy`] = null;
     updates[`${P(roomCode)}/pub/koniec_fazy`] = null;
+    updates[`${P(roomCode)}/pub/tura`] = null;
 
     return update(ref(db), updates);
 }
@@ -537,7 +564,10 @@ export function zapiszPowrotDoLobby(roomCode, gracze) {
     updates[`${P(roomCode)}/pub/ostatni_wynik`] = null;
     updates[`${P(roomCode)}/pub/zwyciezca`] = null;
     updates[`${P(roomCode)}/pub/role_koniec`] = null;
-    updates[`${P(roomCode)}/tajne`] = null; // role, ruchy nocne i śledztwa z zakończonej gry
+    updates[`${P(roomCode)}/pub/noc_nr`] = null;
+    updates[`${P(roomCode)}/pub/tury`] = null;
+    updates[`${P(roomCode)}/pub/tura`] = null;
+    updates[`${P(roomCode)}/tajne`] = null; // role, tury ról, ruchy nocne i śledztwa z zakończonej gry
 
     return update(ref(db), updates);
 }

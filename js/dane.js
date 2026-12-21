@@ -95,6 +95,9 @@ export function zbudujWidoki(zrodla, ctx) {
         koniec_fazy: pub.koniec_fazy,
         ostatni_wynik: pub.ostatni_wynik,
         zwyciezca: pub.zwyciezca,
+        noc_nr: pub.noc_nr,
+        tury: Array.isArray(pub.tury) ? pub.tury : Object.values(pub.tury || {}), // harmonogram tur tej nocy
+        tura: pub.tura || null,                                                    // aktualna tura nocna
     };
     const ui = { ...wspolne, gracze, glosy, wstepne, sledztwa };
     const pelny = isHost ? { ...wspolne, gracze: graczePelne, glosy: glosyPelne, wstepne: wstepnePelne } : null;
@@ -112,7 +115,7 @@ export function podpisWidoku(room, { myNick, isHost, teraz }) {
     });
     const sledztwo = room.sledztwa?.[myNick];
     return JSON.stringify([
-        room.stan_gry, room.aktualna_faza, room.koniec_fazy ?? null, room.ostatni_wynik ?? null, room.zwyciezca ?? null,
+        room.stan_gry, room.aktualna_faza, room.koniec_fazy ?? null, room.ostatni_wynik ?? null, room.zwyciezca ?? null, room.tura ?? null,
         lista, stabilnie(room.glosy), stabilnie(room.wstepne), sledztwo?.czas ?? null, sledztwo?.tekst ?? null, isHost,
     ]);
 }

@@ -8,7 +8,11 @@ import { USTAWIENIA } from "./config.js";
 import { FAZA, FAZY_GRY } from "./phases.js";
 import { pobierzRole } from "./roles.js";
 import { sprawdzNick, sprawdzKodPokoju, sprawdzHaslo as sprawdzFormatHasla } from "./nick.js";
-import { zapiszSesje, wczytajSesje, wyczyscSesje } from "./sesja.js";
+import {
+    zapiszSesje, wczytajSesje, wyczyscSesje, wczytajUstawieniaDzwieku, zapiszUstawieniaDzwieku
+} from "./sesja.js";
+import { zdarzeniaZmiany } from "./narracja.js";
+import { odblokujDzwiek, wykonaj, mozliwosci, czyJestGlosPolski, wibruj, powiedz } from "./dzwiek.js";
 import { nowePamieci, zbudujWidoki, podpisWidoku } from "./dane.js";
 import { czyRozlaczony } from "./polaczenia.js";
 import {
@@ -19,11 +23,12 @@ import {
     ustawObecnoscLobby, ustawObecnoscWGrze, wyslijPuls, oddajGlos, zapiszWybor
 } from "./firebase.js";
 import {
-    rozpocznijGre, zmienFaze, wrocDoLobby, rozliczRozlaczonych, zamknijPokojJesliHostOdszedl
+    rozpocznijGre, nastepnyKrok, wrocDoLobby, rozliczRozlaczonych, zamknijPokojJesliHostOdszedl
 } from "./host.js";
 import {
-    pokazEkran, ustawStatusLogowania, resetLogowania, pokazLobby, renderLobby, renderGra,
-    uruchomZegar, zatrzymajZegar, podepnijAkcjeGlosu, pokazBanerOffline
+    pokazEkran, ustawStatusLogowania, resetLogowania, pokazLobby, renderLobby, renderGra, wypelnijZasady,
+    uruchomZegar, zatrzymajZegar, podepnijAkcjeGlosu, pokazBanerOffline,
+    ustawFormularzDzwieku, podepnijFormularzDzwieku, pokazInfoDzwieku
 } from "./ui.js";
 
 const el = (id) => document.getElementById(id);
@@ -31,6 +36,7 @@ const el = (id) => document.getElementById(id);
 // Od teraz cały kod liczy czas według zegara serwera (a nie zegara telefonu, który bywa przestawiony)
 state.czasSerwera = czasSerwera;
 state.zrodla = nowePamieci();
+wypelnijZasady(); // treść okna "Zasady i role" w lobby (zasady, role i ich opisy, składy ról)
 
 // --- ANONIMOWE LOGOWANIE --- //
 // Każda karta przeglądarki dostaje własny numer gracza (uid); po nim baza rozpoznaje, czyje dane można czytać.
@@ -187,6 +193,7 @@ function naZmianePokoju(room) {
 
     // Koniec gry: zatrzymujemy zegar i pokazujemy podsumowanie (kto wygrał, role wszystkich)
     if (czyGramy(room) && room.stan_gry === "koniec") {
+        obsluzNarracje(room);
         zgloszObecnoscWGrze(room);
         zatrzymajZegar();
         state.ekran = "gra";
@@ -196,6 +203,7 @@ function naZmianePokoju(room) {
     }
 
     if (czyGramy(room) && room.stan_gry === "w_trakcie") {
+        obsluzNarracje(room);
         zgloszObecnoscWGrze(room);
 
         // Przełączamy widok z Lobby na Ekran Gry i rysujemy rozgrywkę
@@ -209,6 +217,7 @@ function naZmianePokoju(room) {
     // W każdym innym przypadku jesteśmy w lobby. Jeśli przed chwilą widzieliśmy grę (Host wrócił do lobby),
     // przełączamy widok z powrotem na lobby. Potem odświeżamy listę graczy
     if (state.ekran !== "lobby") przejdzDoLobby();
+    if (room.stan_gry === "lobby") poprzedniaNarracja = { lobby: true }; // następna zmiana (start gry) zostanie ogłoszona
     renderLobby(room);
 }
 
@@ -248,7 +257,7 @@ function synchronizujZegar(room) {
         // Po powrocie połączenia zegar jest synchronizowany jeszcze raz (patrz niżej)
         if (state.isHost && state.online && !state.trwaZmianaFazy) {
             state.trwaZmianaFazy = true;
-            zmienFaze(state.roomCode, daneFazy.nastepna);
+            nastepnyKrok(state.roomCode); // w nocy: następna tura, po ostatniej turze: rozliczenie nocy i dzień
         }
     }, state.czasSerwera);
 }
@@ -332,6 +341,48 @@ function sprzatnijPorzucone() {
 }
 setInterval(sprzatnijPorzucone, 10 * 60 * 1000);
 
+// --- WIBRACJE I GŁOS NARRATORA --- //
+// Przy zmianie fazy lub tury narracja.js mówi, co ogłosić i kiedy zawibrować, a dzwiek.js to wykonuje.
+// Głos jest tylko na telefonie Hosta (jedno urządzenie mówi za wszystkich, bo głos z każdego telefonu zdradzałby role),
+// a wibracje każdy ma na własnym telefonie (na iPhonie ich nie ma - tam zostaje sygnał na ekranie)
+let ustawieniaDzwieku = wczytajUstawieniaDzwieku();
+let poprzedniaNarracja = null; // poprzedni stan { faza, tura, koniec }, albo { lobby: true } w lobby, albo null przy pierwszym wejściu
+
+function obsluzNarracje(room) {
+    const teraz = { faza: room.aktualna_faza || null, tura: room.tura || null, koniec: room.stan_gry === "koniec" };
+
+    // Pierwsze wejście w trakcie gry (np. odświeżenie strony): zapamiętujemy stan, ale niczego nie ogłaszamy
+    if (poprzedniaNarracja === null) {
+        poprzedniaNarracja = teraz;
+        return;
+    }
+
+    // Start gry (zmiana z lobby) liczy się jako zmiana fazy
+    const przedtem = poprzedniaNarracja.lobby ? { faza: null, tura: null, koniec: false } : poprzedniaNarracja;
+    const mojaTura = pobierzRole(room.gracze?.[state.myNick]?.rola).tura || null;
+
+    wykonaj(zdarzeniaZmiany(przedtem, teraz, { isHost: state.isHost, mojaTura }), ustawieniaDzwieku);
+    poprzedniaNarracja = teraz;
+}
+
+ustawFormularzDzwieku(ustawieniaDzwieku);
+podepnijFormularzDzwieku({
+    naZmiane: (ustawienia) => {
+        ustawieniaDzwieku = ustawienia;
+        zapiszUstawieniaDzwieku(ustawienia);
+    },
+    naTest: (ustawienia) => {
+        odblokujDzwiek();
+        wibruj("twojaTura");
+        if (ustawienia.narrator) powiedz("Test głosu. Mafia, obudź się.");
+
+        const mozliwosc = mozliwosci();
+        const wibracje = mozliwosc.wibracja ? "dostępne" : "niedostępne na tym urządzeniu (np. iPhone)";
+        const glos = !mozliwosc.mowa ? "niedostępny" : (czyJestGlosPolski() ? "dostępny, polski głos znaleziony" : "dostępny, ale nie wykryto polskiego głosu");
+        pokazInfoDzwieku(`Wibracje: ${wibracje}. Głos: ${glos}.`);
+    },
+});
+
 // --- POWRÓT DO EKRANU LOGOWANIA (sprzątanie po wyjściu z pokoju) --- //
 function wrocDoMenu(komunikat) {
     odepnijNasluchy(); // odpinamy nasłuchy pokoju
@@ -345,6 +396,7 @@ function wrocDoMenu(komunikat) {
     state.ostatniKoniecFazy = null;
     state.ostatniPodpis = "";
     state.trwaZmianaFazy = false;
+    poprzedniaNarracja = null;
 
     wyczyscSesje(); // po świadomym wyjściu nie wracamy automatycznie do tego pokoju
     pokazBanerOffline(false);
@@ -380,6 +432,7 @@ async function zalogujDoGry() {
 
 //---STWORZ NOWY POKOJ---//
 el("btnCreate").addEventListener("click", async () => { //znajdz przycisk i czekaj na uzycie, gdy uzyty to wykonaj{ }
+    odblokujDzwiek(); // przeglądarki pozwalają na głos dopiero po dotknięciu ekranu - robimy to od razu w kliknięciu
     const wynikNick = sprawdzNick(el("nickInput").value); //sprawdza nick (długość, dozwolone znaki) i ucina spaceje
     if (!wynikNick.ok) {//by był poprawny nick
         alert(wynikNick.blad);
@@ -406,6 +459,7 @@ el("btnCreate").addEventListener("click", async () => { //znajdz przycisk i czek
 
 // --- DOlACZANIE DO ISTNIEJACEGO POKOJU --- //
 el("btnJoin").addEventListener("click", async () => {
+    odblokujDzwiek();
     const wynikNick = sprawdzNick(el("nickInput").value);
     if (!wynikNick.ok) {
         alert(wynikNick.blad);
@@ -486,6 +540,7 @@ przywrocSesje();
 
 // --- LOGIKA PRZYCISKU "ROZPOCZNIJ GRE" (HOST) --- //
 el("btnStartGame").addEventListener("click", () => {
+    odblokujDzwiek();
     // Kod pokoju bierzemy ze stanu (nie z napisu na ekranie)
     rozpocznijGre(state.roomCode).then((blad) => {
         if (blad) alert(blad);
@@ -497,7 +552,7 @@ el("btnSkipPhase").addEventListener("click", () => {
     const aktualnaFaza = state.room?.aktualna_faza;
     if (!state.isHost || !FAZY_GRY[aktualnaFaza]) return;
 
-    zmienFaze(state.roomCode, FAZY_GRY[aktualnaFaza].nastepna);
+    nastepnyKrok(state.roomCode);
 });
 
 // --- GŁOSOWANIE (przyciski rysuje ui.js przy graczu, a tu zapisujemy wynik kliknięć w bazie) --- //

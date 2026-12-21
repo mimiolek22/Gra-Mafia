@@ -49,15 +49,38 @@
 
         <br>
         <button id="btnStartGame" class="hidden">Rozpocznij Gre!</button>   <!-- Przycisk widoczny TYLKO dla Hosta-->
+
+        <!-- Ustawienia wibracji i głosu narratora (głos tylko na telefonie Hosta) -->
+        <div class="ustawienia-dzwieku">
+            <h4 class="zasady-naglowek">Dźwięk i wibracje</h4>
+            <label class="ustawienie"><input type="checkbox" id="chkWibracje" checked> Wibracje (zmiana fazy, Twoja tura)</label>
+            <label id="lblNarrator" class="ustawienie hidden"><input type="checkbox" id="chkNarrator" checked> Głos narratora na tym telefonie (Host)</label>
+            <button id="btnTestDzwieku" class="btn-skip">Test dźwięku i wibracji</button>
+            <p id="infoDzwieku" class="ustawienia-info"></p>
+        </div>
+
+        <!-- Rozwijane okno z zasadami, opisem gry i wszystkimi rolami (treść wstawia ui.js z zasady.js i roles.js) -->
+        <details id="zasadyPanel" class="panel-info">
+            <summary>Zasady i role</summary>
+            <div id="zasadyTresc" class="panel-tresc"></div>
+        </details>
     </div>
 
     <!-- --- EKRAN WŁAŚCIWEJ ROZGRYWKI --- -->
     <div id="gameScreen" class="game-container hidden">
 
+        <!-- Rozwijane okno "Umiejętność" po prawej stronie ekranu: opis własnej roli (wypełnia je ui.js, gdy znamy rolę) -->
+        <details id="umiejetnoscPanel" class="panel-prawy hidden">
+            <summary>Umiejętność</summary>
+            <div id="umiejetnoscTresc" class="panel-tresc"></div>
+        </details>
+
         <!-- Panel aktualnej fazy i zegara -->
         <div id="phaseBox" class="phase-box">
             <h2 id="phaseTitle" class="phase-title">Ładowanie fazy...</h2>
             <p id="phaseAnnouncement" class="phase-desc"></p>
+            <p id="turaInfo" class="tura-info hidden"></p>   <!-- "Tura 2 z 3" w nocy (bez nazw ról) -->
+            <div id="turaBanner" class="tura-banner hidden">TWOJA TURA — wykonaj swój ruch</div>   <!-- widoczny tylko, gdy budzi się Twoja rola -->
             <div id="phaseTimer" class="phase-timer">00:00</div>
             <p id="lastResultInfo" class="result-info"></p>
 

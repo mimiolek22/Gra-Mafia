@@ -16,29 +16,4 @@ zad do zrobienia:
 
 
 
-Struktura programu po zmianach (v. alfa)
-
-index.html      (tylko HTML)
-
-style.css       (cały CSS + klasa .hidden)
-
-tlo.jpeg        (zostaje obok index.html jak dotąd)
-
-js/
-
-&#x20; main.js       przyciski i `naZmianePokoju`, bez rysowania i bez bazy
-
-&#x20; firebase.js   jedyny plik znający bazę i ścieżki
-
-&#x20; state.js      wspólny stan zamiast zmiennych globalnych
-
-&#x20; roles.js      role jako dane, pule, losowanie `przydzielRole`
-
-&#x20; phases.js     `FAZY\_GRY` i stałe `FAZA`
-
-&#x20; votes.js      `wylonOfiare` (czysta funkcja)
-
-&#x20; host.js       start gry i `zmienFaze`
-
-&#x20; ui.js         `pokazEkran`, `renderLobby`, `renderGra`, zegar, okno potwierdzenia
 

@@ -436,3 +436,190 @@ p {
     font-size: 1.2em;
     margin: 12px 0 0 0;
 }
+
+/* ========================================================
+   ROZWIJANE OKNA: "Zasady i role" (lobby) oraz "Umiejętność" (po prawej stronie w trakcie gry)
+   ======================================================== */
+
+/* Lobby: elementy wyśrodkowane, żeby szerokie okno z zasadami nie rozjeżdżało układu */
+#lobbyScreen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: min(92vw, 640px);
+}
+
+.panel-info,
+.panel-prawy {
+    background-color: rgba(15, 15, 15, 0.94);
+    color: #ffffff;
+    border: 1px solid #444;
+    border-radius: 10px;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.85);
+    text-align: left;
+}
+
+.panel-info {
+    width: 100%;
+    margin-top: 20px;
+    box-sizing: border-box;
+}
+
+/* Nagłówek okna (klikalny) */
+.panel-info summary,
+.panel-prawy summary {
+    cursor: pointer;
+    padding: 12px 18px;
+    font-weight: bold;
+    font-size: 1.1em;
+    color: #ffcc00;
+    list-style: none;
+    user-select: none;
+}
+
+.panel-info summary::-webkit-details-marker,
+.panel-prawy summary::-webkit-details-marker {
+    display: none;
+}
+
+.panel-info summary::after,
+.panel-prawy summary::after {
+    content: " ▸";
+}
+
+.panel-info[open] summary::after,
+.panel-prawy[open] summary::after {
+    content: " ▾";
+}
+
+/* Treść okna: przewijana, gdy jest długa */
+.panel-tresc {
+    padding: 4px 18px 16px;
+    max-height: 60vh;
+    overflow-y: auto;
+    line-height: 1.45;
+}
+
+    .panel-tresc p {
+        margin: 6px 0;
+        font-size: 1em;
+        color: #e0e0e0;
+    }
+
+    .panel-tresc ul {
+        margin: 4px 0;
+        padding-left: 22px;
+    }
+
+    .panel-tresc li {
+        margin: 4px 0;
+        color: #e0e0e0;
+    }
+
+.zasady-naglowek {
+    color: #ffcc00;
+    margin: 18px 0 6px 0;
+    font-size: 1.15em;
+}
+
+.zasady-druzyna {
+    color: #ff9999;
+    margin: 12px 0 6px 0;
+    font-size: 1em;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.rola-karta {
+    background-color: #1c1c1c;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 8px 14px;
+    margin: 8px 0;
+}
+
+.rola-karta-nazwa {
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 1.2em;
+    margin-bottom: 4px;
+}
+
+.etykieta {
+    color: #ffcc00;
+    font-weight: bold;
+}
+
+/* "Umiejętność": przyklejone do prawej krawędzi ekranu. Zwinięte = tylko czerwona zakładka, rozwinięte = okno */
+.panel-prawy {
+    position: fixed;
+    right: 0;
+    top: 110px;
+    z-index: 900;
+    width: min(340px, 88vw);
+    border-right: none;
+    border-radius: 10px 0 0 10px;
+}
+
+.panel-prawy:not([open]) {
+    width: auto;
+    background-color: #8b0000;
+    border-color: #a30000;
+}
+
+    .panel-prawy:not([open]) summary {
+        color: #ffffff;
+    }
+
+/* ========================================================
+   TURY NOCNE ORAZ USTAWIENIA WIBRACJI I GŁOSU
+   ======================================================== */
+
+.tura-info {
+    color: #b0b0b0;
+    font-size: 1.1em;
+    margin: 0 0 8px 0;
+}
+
+/* Sygnał "Twoja tura" - wyraźny i pulsujący, żeby rola wiedziała, że może działać (także bez wibracji, np. na iPhonie) */
+.tura-banner {
+    background-color: #ffcc00;
+    color: #111111;
+    font-weight: bold;
+    font-size: 1.6em;
+    padding: 14px;
+    border-radius: 8px;
+    margin: 12px 0 0 0;
+    animation: puls-tury 1.2s ease-in-out infinite;
+}
+
+@keyframes puls-tury {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(255, 204, 0, 0); }
+    50% { transform: scale(1.02); box-shadow: 0 0 18px rgba(255, 204, 0, 0.7); }
+}
+
+.ustawienia-dzwieku {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 20px;
+    padding: 4px 18px 16px;
+    background-color: rgba(15, 15, 15, 0.94);
+    border: 1px solid #444;
+    border-radius: 10px;
+    text-align: left;
+}
+
+.ustawienie {
+    display: block;
+    margin: 8px 0;
+    color: #e0e0e0;
+    font-size: 1em;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.ustawienia-info {
+    margin: 8px 0 0 0;
+    font-size: 0.95em;
+    color: #b0bec5;
+}

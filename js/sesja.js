@@ -24,7 +24,7 @@ export function wyczyscSesje() {
 
 // --- USTAWIENIA DŹWIĘKU I WIBRACJI (też tylko dla tej karty) --- //
 const KLUCZ_USTAWIEN = "mafia_ustawienia";
-const DOMYSLNE_USTAWIENIA = { wibracje: true, narrator: true };
+const DOMYSLNE_USTAWIENIA = { wibracje: true, narrator: true, glos: "auto", styl: "narrator" };
 
 export function wczytajUstawieniaDzwieku() {
     try {

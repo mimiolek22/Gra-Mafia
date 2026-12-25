@@ -1,12 +1,14 @@
 // ========================================================
 // NARRACJA.JS – co ogłosić i kiedy zawibrować przy zmianie fazy lub tury (czysta funkcja: bez przeglądarki).
-// Wynik wykonuje dzwiek.js. Głos narratora jest tylko dla Hosta (jedno urządzenie mówi za wszystkich),
-// a wibracje każdy dostaje na własnym telefonie.
+// Wynik wykonuje dzwiek.js.
+// ZASADA: nic z tego nie może zdradzać ról. Dlatego wibracja jest JEDNA i taka sama dla wszystkich graczy
+// (tylko przy zmianie fazy), niezależnie od roli i od tego, czyja jest tura. O tym, kto się budzi, informuje wyłącznie
+// głos z telefonu Hosta (jedno urządzenie mówi za wszystkich).
 // ========================================================
 import { FAZY_GRY, TURY } from "./phases.js";
 
 // przedtem / teraz: { faza, tura, koniec } (faza = klucz fazy albo null, koniec = czy gra się skończyła)
-// kontekst: { isHost, mojaTura } (mojaTura = klucz tury mojej roli albo null)
+// kontekst: { isHost }
 // Zwraca { glos: [teksty do powiedzenia po kolei], wibracja: [nazwy wzorców] } - puste, gdy nic się nie zmieniło
 export function zdarzeniaZmiany(przedtem, teraz, kontekst) {
     const wynik = { glos: [], wibracja: [] };
@@ -26,17 +28,10 @@ export function zdarzeniaZmiany(przedtem, teraz, kontekst) {
     if (fazaZmieniona) {
         if (teraz.koniec) wynik.glos.push("Koniec gry.");
         else if (FAZY_GRY[faza]?.narracja) wynik.glos.push(FAZY_GRY[faza].narracja);
-        wynik.wibracja.push("faza");
+        wynik.wibracja.push("faza"); // jedyna wibracja w grze: ta sama dla wszystkich, tylko przy zmianie fazy
     }
 
     if (nowaTura && teraz.tura !== przedtem.tura) wynik.glos.push(nowaTura.budzenie);
-
-    // Prywatne sygnały: początek i koniec MOJEJ tury
-    if (kontekst.mojaTura && teraz.tura === kontekst.mojaTura && przedtem.tura !== teraz.tura) {
-        wynik.wibracja.push("twojaTura");
-    } else if (kontekst.mojaTura && przedtem.tura === kontekst.mojaTura && teraz.tura !== przedtem.tura) {
-        wynik.wibracja.push("koniecTury");
-    }
 
     if (!kontekst.isHost) wynik.glos = [];
     return wynik;

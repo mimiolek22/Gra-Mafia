@@ -1,20 +1,29 @@
 // ========================================================
 // DZWIEK.JS – wibracje i głos narratora (jedyny plik dotykający tych funkcji przeglądarki).
-// Co działa na telefonach (z tego, co wiadomo): wibracje - Chrome/Android i inne przeglądarki oparte na Blinku;
-// Safari (iPhone/iPad) ich NIE obsługuje. Głos (Web Speech) zależy od systemu i zainstalowanego polskiego głosu.
-// Obie funkcje wymagają wcześniejszego dotknięcia ekranu na tej stronie (kliknięcie "Stwórz/Dołącz/Start/Test"),
-// dlatego odblokujDzwiek() wołamy z tych przycisków.
+// Co naprawdę działa (sprawdzone w dokumentacji przeglądarek):
+//   - wibracje: tylko Chrome i inne przeglądarki na Blinku NA TELEFONACH Z ANDROIDEM. Na komputerze przeglądarka
+//     zgłasza obsługę, ale nic nie wibruje. Firefox na Androidzie też zgłasza obsługę bez efektu, Safari (iPhone)
+//     nie ma jej wcale, a przeglądarka wbudowana w aplikację (np. Messenger) wibruje tylko wtedy, gdy aplikacja
+//     ma na to uprawnienie.
+//   - głos: zależy od przeglądarki, systemu i zainstalowanych głosów. Przeglądarki wymagają wcześniejszego
+//     dotknięcia ekranu - dlatego odblokujDzwiek() wołamy z przycisków.
 // ========================================================
 
-// Wzorce wibracji w ms (wibruj, przerwa, wibruj...). "faza" - zmiana fazy, "twojaTura" - budzi się Twoja rola,
-// "koniecTury" - Twoja tura się kończy
+// Jeden wzorzec dla wszystkich: długość wibracji nie może zależeć od roli ani od tury
 export const WZORCE = {
     faza: [250],
-    twojaTura: [200, 100, 200, 100, 500],
-    koniecTury: [120],
 };
 
-// Co ta przeglądarka potrafi: { wibracja: bool, mowa: bool }
+// Style głosu (szybkość i wysokość). Nie każdy głos obsługuje zmianę wysokości
+export const STYLE_GLOSU = {
+    nawigacja: { nazwa: "Nawigacja (naturalny, trochę szybszy)", rate: 1.0, pitch: 1.0 },
+    narrator: { nazwa: "Narrator (spokojny)", rate: 0.9, pitch: 0.9 },
+    ai: { nazwa: "Sztuczna inteligencja (niski, wolniejszy)", rate: 0.88, pitch: 0.55 },
+};
+
+const agent = () => (typeof navigator !== "undefined" ? (navigator.userAgent || "") : "");
+
+// Co ta przeglądarka potrafi: { wibracja: bool, mowa: bool } (samo "ma funkcję", bez gwarancji, że zadziała)
 export function mozliwosci() {
     return {
         wibracja: typeof navigator !== "undefined" && typeof navigator.vibrate === "function",
@@ -22,13 +31,84 @@ export function mozliwosci() {
     };
 }
 
-// Czy system ma polski głos (do podpowiedzi w lobby)
-export function czyJestGlosPolski() {
-    if (!mozliwosci().mowa) return false;
-    return window.speechSynthesis.getVoices().some((g) => (g.lang || "").toLowerCase().startsWith("pl"));
+// W jakim środowisku działamy: komputer, Firefox na Androidzie, przeglądarka wbudowana w aplikację
+export function srodowisko() {
+    const ua = agent();
+    const daneMobilne = typeof navigator !== "undefined" && navigator.userAgentData && typeof navigator.userAgentData.mobile === "boolean"
+        ? navigator.userAgentData.mobile : null;
+    const mobilny = daneMobilne !== null ? daneMobilne : /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    return {
+        komputer: !mobilny,
+        firefoxAndroid: /Android/i.test(ua) && /Firefox/i.test(ua),
+        wbudowana: /FBAN|FBAV|FB_IAB|Messenger|Instagram|MicroMessenger|Snapchat|TikTok|Line\/|;\s*wv\)/i.test(ua),
+    };
 }
 
-// Wibracja według nazwy wzorca; zwraca true, gdy wysłano
+// --- GŁOSY --- //
+const czyPolski = (g) => (g.lang || "").toLowerCase().startsWith("pl");
+
+// Ocena głosu: lepsze są głosy "naturalne" (Edge) i Google (jak w nawigacji), potem głosy sieciowe; "compact" gorsze
+function ocenGlos(g) {
+    let ocena = 0;
+    const nazwa = g.name || "";
+    if (/natural|neural|online/i.test(nazwa)) ocena += 50;
+    if (/google/i.test(nazwa)) ocena += 40;
+    if (g.localService === false) ocena += 10;
+    if (/compact/i.test(nazwa)) ocena -= 10;
+    return ocena;
+}
+
+function polskieGlosy() {
+    if (!mozliwosci().mowa) return [];
+    return window.speechSynthesis.getVoices().filter(czyPolski)
+        .sort((a, b) => ocenGlos(b) - ocenGlos(a) || (a.name || "").localeCompare(b.name || ""));
+}
+
+// Lista polskich głosów do wyboru w lobby: [{ name, lang }] od najlepszego
+export function listaGlosowPolskich() {
+    return polskieGlosy().map((g) => ({ name: g.name, lang: g.lang }));
+}
+
+export function czyJestGlosPolski() {
+    return polskieGlosy().length > 0;
+}
+
+function wybierzGlos(nazwa) {
+    const glosy = polskieGlosy();
+    if (nazwa && nazwa !== "auto") {
+        const wybrany = glosy.find((g) => g.name === nazwa);
+        if (wybrany) return wybrany;
+    }
+    return glosy[0] || null; // "auto" = najlepszy znaleziony
+}
+
+// Opis możliwości tej przeglądarki do pokazania w lobby: { wibracje: "tekst", glos: "tekst" }
+export function opisMozliwosci() {
+    const m = mozliwosci();
+    const s = srodowisko();
+    let wibracje;
+    if (!m.wibracja) wibracje = "niedostępne w tej przeglądarce (np. iPhone). Zostaje głos z telefonu Hosta.";
+    else if (s.firefoxAndroid) wibracje = "Firefox na Androidzie zgłasza wibracje, ale ich nie wykonuje. Otwórz grę w Chrome.";
+    else if (s.komputer) wibracje = "komputer nie ma silnika wibracji, więc nic nie poczujesz (działają w Chrome na telefonach z Androidem).";
+    else if (s.wbudowana) wibracje = "przeglądarka wbudowana w aplikację (np. Messenger) często zgłasza wibracje, ale ich nie wykonuje. Otwórz grę w Chrome.";
+    else wibracje = "przeglądarka obsługuje wibracje. Jeśli po teście nic nie czujesz, sprawdź ustawienia telefonu (wibracje, tryb cichy, oszczędzanie baterii).";
+
+    let glos;
+    if (!m.mowa) {
+        glos = s.wbudowana
+            ? "niedostępny. Przeglądarka wbudowana w aplikację (np. Messenger) często nie ma głosu - otwórz grę w Chrome lub Safari."
+            : "niedostępny w tej przeglądarce.";
+    } else {
+        const glosy = polskieGlosy();
+        glos = glosy.length > 0
+            ? `dostępny (polskich głosów: ${glosy.length}, najlepszy: ${glosy[0].name}).`
+            : "dostępny, ale nie wykryto polskiego głosu - doinstaluj go w ustawieniach systemu.";
+    }
+    return { wibracje, glos };
+}
+
+// --- WIBRACJE --- //
+// Wibracja według nazwy wzorca; zwraca true, gdy przeglądarka ją przyjęła (to nie znaczy, że telefon zawibrował)
 export function wibruj(nazwaWzorca) {
     if (!mozliwosci().wibracja || !WZORCE[nazwaWzorca]) return false;
     try {
@@ -38,14 +118,18 @@ export function wibruj(nazwaWzorca) {
     }
 }
 
-// Mówi tekst po polsku (kolejne wywołania ustawiają się w kolejce)
-export function powiedz(tekst) {
+// --- GŁOS --- //
+// Mówi tekst po polsku (kolejne wywołania ustawiają się w kolejce).
+// opcje: { glos: "auto" albo nazwa głosu, styl: klucz z STYLE_GLOSU }
+export function powiedz(tekst, opcje = {}) {
     if (!mozliwosci().mowa || !tekst) return false;
     try {
+        const styl = STYLE_GLOSU[opcje.styl] || STYLE_GLOSU.narrator;
         const wypowiedz = new SpeechSynthesisUtterance(tekst);
         wypowiedz.lang = "pl-PL";
-        wypowiedz.rate = 0.95;
-        const glos = window.speechSynthesis.getVoices().find((g) => (g.lang || "").toLowerCase().startsWith("pl"));
+        wypowiedz.rate = styl.rate;
+        wypowiedz.pitch = styl.pitch;
+        const glos = wybierzGlos(opcje.glos);
         if (glos) wypowiedz.voice = glos;
         window.speechSynthesis.speak(wypowiedz);
         return true;
@@ -65,15 +149,10 @@ export function odblokujDzwiek() {
     } catch (e) { /* trudno */ }
 }
 
-// Wykonuje wynik z narracja.js według ustawień gracza: { wibracje: bool, narrator: bool }
+// Wykonuje wynik z narracja.js według ustawień gracza: { wibracje, narrator, glos, styl }
 export function wykonaj(zdarzenia, ustawienia) {
-    if (ustawienia.wibracje && zdarzenia.wibracja.length > 0) {
-        // Jedna wibracja na raz: najważniejsza (Twoja tura > koniec tury > zmiana fazy)
-        const kolejnosc = ["twojaTura", "koniecTury", "faza"];
-        const wybrana = kolejnosc.find((nazwa) => zdarzenia.wibracja.includes(nazwa));
-        if (wybrana) wibruj(wybrana);
-    }
+    if (ustawienia.wibracje && zdarzenia.wibracja.length > 0) wibruj("faza");
     if (ustawienia.narrator) {
-        zdarzenia.glos.forEach((tekst) => powiedz(tekst));
+        zdarzenia.glos.forEach((tekst) => powiedz(tekst, ustawienia));
     }
 }

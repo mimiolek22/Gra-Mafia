@@ -53,8 +53,21 @@
         <!-- Ustawienia wibracji i głosu narratora (głos tylko na telefonie Hosta) -->
         <div class="ustawienia-dzwieku">
             <h4 class="zasady-naglowek">Dźwięk i wibracje</h4>
-            <label class="ustawienie"><input type="checkbox" id="chkWibracje" checked> Wibracje (zmiana fazy, Twoja tura)</label>
-            <label id="lblNarrator" class="ustawienie hidden"><input type="checkbox" id="chkNarrator" checked> Głos narratora na tym telefonie (Host)</label>
+            <label class="ustawienie"><input type="checkbox" id="chkWibracje" checked> Wibracje przy zmianie fazy (taka sama u wszystkich)</label>
+            <!-- Głos narratora: tylko na telefonie Hosta (jedno urządzenie mówi za wszystkich, bo inaczej głos zdradzałby role) -->
+            <div id="ustawieniaNarratora" class="hidden">
+                <label class="ustawienie"><input type="checkbox" id="chkNarrator" checked> Głos narratora na tym telefonie (Host)</label>
+                <label class="ustawienie">Głos:
+                    <select id="selGlos"><option value="auto">Automatycznie (najlepszy znaleziony)</option></select>
+                </label>
+                <label class="ustawienie">Styl głosu:
+                    <select id="selStyl">
+                        <option value="narrator">Narrator (spokojny)</option>
+                        <option value="nawigacja">Nawigacja (naturalny, trochę szybszy)</option>
+                        <option value="ai">Sztuczna inteligencja (niski, wolniejszy)</option>
+                    </select>
+                </label>
+            </div>
             <button id="btnTestDzwieku" class="btn-skip">Test dźwięku i wibracji</button>
             <p id="infoDzwieku" class="ustawienia-info"></p>
         </div>
@@ -80,7 +93,6 @@
             <h2 id="phaseTitle" class="phase-title">Ładowanie fazy...</h2>
             <p id="phaseAnnouncement" class="phase-desc"></p>
             <p id="turaInfo" class="tura-info hidden"></p>   <!-- "Tura 2 z 3" w nocy (bez nazw ról) -->
-            <div id="turaBanner" class="tura-banner hidden">TWOJA TURA — wykonaj swój ruch</div>   <!-- widoczny tylko, gdy budzi się Twoja rola -->
             <div id="phaseTimer" class="phase-timer">00:00</div>
             <p id="lastResultInfo" class="result-info"></p>
 

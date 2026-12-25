@@ -12,7 +12,7 @@ import {
     zapiszSesje, wczytajSesje, wyczyscSesje, wczytajUstawieniaDzwieku, zapiszUstawieniaDzwieku
 } from "./sesja.js";
 import { zdarzeniaZmiany } from "./narracja.js";
-import { odblokujDzwiek, wykonaj, mozliwosci, czyJestGlosPolski, wibruj, powiedz } from "./dzwiek.js";
+import { odblokujDzwiek, wykonaj, opisMozliwosci, listaGlosowPolskich, wibruj, powiedz } from "./dzwiek.js";
 import { nowePamieci, zbudujWidoki, podpisWidoku } from "./dane.js";
 import { czyRozlaczony } from "./polaczenia.js";
 import {
@@ -28,7 +28,7 @@ import {
 import {
     pokazEkran, ustawStatusLogowania, resetLogowania, pokazLobby, renderLobby, renderGra, wypelnijZasady,
     uruchomZegar, zatrzymajZegar, podepnijAkcjeGlosu, pokazBanerOffline,
-    ustawFormularzDzwieku, podepnijFormularzDzwieku, pokazInfoDzwieku
+    ustawFormularzDzwieku, odswiezListeGlosow, podepnijFormularzDzwieku, pokazInfoDzwieku
 } from "./ui.js";
 
 const el = (id) => document.getElementById(id);
@@ -343,8 +343,8 @@ setInterval(sprzatnijPorzucone, 10 * 60 * 1000);
 
 // --- WIBRACJE I GŁOS NARRATORA --- //
 // Przy zmianie fazy lub tury narracja.js mówi, co ogłosić i kiedy zawibrować, a dzwiek.js to wykonuje.
-// Głos jest tylko na telefonie Hosta (jedno urządzenie mówi za wszystkich, bo głos z każdego telefonu zdradzałby role),
-// a wibracje każdy ma na własnym telefonie (na iPhonie ich nie ma - tam zostaje sygnał na ekranie)
+// Głos jest tylko na telefonie Hosta (jedno urządzenie mówi za wszystkich, bo głos z każdego telefonu zdradzałby role).
+// Wibracja jest jedna i taka sama u wszystkich graczy, tylko przy zmianie fazy (nie zależy od roli ani od tury)
 let ustawieniaDzwieku = wczytajUstawieniaDzwieku();
 let poprzedniaNarracja = null; // poprzedni stan { faza, tura, koniec }, albo { lobby: true } w lobby, albo null przy pierwszym wejściu
 
@@ -359,12 +359,18 @@ function obsluzNarracje(room) {
 
     // Start gry (zmiana z lobby) liczy się jako zmiana fazy
     const przedtem = poprzedniaNarracja.lobby ? { faza: null, tura: null, koniec: false } : poprzedniaNarracja;
-    const mojaTura = pobierzRole(room.gracze?.[state.myNick]?.rola).tura || null;
-
-    wykonaj(zdarzeniaZmiany(przedtem, teraz, { isHost: state.isHost, mojaTura }), ustawieniaDzwieku);
+    wykonaj(zdarzeniaZmiany(przedtem, teraz, { isHost: state.isHost }), ustawieniaDzwieku);
     poprzedniaNarracja = teraz;
 }
 
+// Lista głosów ładuje się w przeglądarce z opóźnieniem, więc odświeżamy ją też po zdarzeniu "voiceschanged"
+function odswiezGlosy() {
+    odswiezListeGlosow(listaGlosowPolskich(), ustawieniaDzwieku.glos);
+}
+if (typeof window !== "undefined" && window.speechSynthesis?.addEventListener) {
+    window.speechSynthesis.addEventListener("voiceschanged", odswiezGlosy);
+}
+odswiezGlosy();
 ustawFormularzDzwieku(ustawieniaDzwieku);
 podepnijFormularzDzwieku({
     naZmiane: (ustawienia) => {
@@ -373,13 +379,14 @@ podepnijFormularzDzwieku({
     },
     naTest: (ustawienia) => {
         odblokujDzwiek();
-        wibruj("twojaTura");
-        if (ustawienia.narrator) powiedz("Test głosu. Mafia, obudź się.");
+        const przyjeta = wibruj("faza");
+        if (ustawienia.narrator) powiedz("Test głosu. Mafia, obudź się.", ustawienia);
 
-        const mozliwosc = mozliwosci();
-        const wibracje = mozliwosc.wibracja ? "dostępne" : "niedostępne na tym urządzeniu (np. iPhone)";
-        const glos = !mozliwosc.mowa ? "niedostępny" : (czyJestGlosPolski() ? "dostępny, polski głos znaleziony" : "dostępny, ale nie wykryto polskiego głosu");
-        pokazInfoDzwieku(`Wibracje: ${wibracje}. Głos: ${glos}.`);
+        // Przeglądarka potrafi zgłaszać wibracje, których urządzenie nie wykonuje (np. komputer, Firefox, Messenger),
+        // dlatego pokazujemy opis środowiska, a nie samo "dostępne"
+        const opis = opisMozliwosci();
+        const blokada = przyjeta ? "" : " Przeglądarka odrzuciła wibrację - dotknij ekranu i spróbuj ponownie.";
+        pokazInfoDzwieku(`Wibracje: ${opis.wibracje}${blokada} Głos: ${opis.glos}`);
     },
 });
 

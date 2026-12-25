@@ -43,7 +43,8 @@ export const ZASADY = {
             tytul: "Wibracje i głos narratora",
             punkty: [
                 "Telefon Hosta może na głos ogłaszać zmiany („Mafia, obudź się…”). Włączasz to w lobby. Głos wychodzi tylko z jednego telefonu, żeby role nie zdradzały się przez dźwięk.",
-                "Wibracje (też w lobby): krótki sygnał przy zmianie fazy i wyraźniejszy, gdy budzi się Twoja rola. Działają na Androidzie, na iPhonie ich nie ma - tam o Twojej turze informuje żółty baner na ekranie.",
+                "Wibracje (włączasz w lobby): krótki sygnał przy zmianie fazy, dokładnie taki sam u wszystkich graczy, niezależnie od roli i tury. Dzięki temu nic nie zdradza, kto jest kim. Działają w Chrome na telefonach z Androidem, na iPhonie i komputerze ich nie ma.",
+                "O tym, kto się budzi, informuje wyłącznie głos z telefonu Hosta. Kto nie usłyszy swojej tury, ten ją traci.",
             ],
         },
         {

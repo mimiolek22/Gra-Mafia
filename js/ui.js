@@ -51,7 +51,7 @@ export function pokazLobby(roomCode, isHost) {
     }
 
     pokaz("btnStartGame", isHost); //jesli host pokaz przycisk startu
-    pokaz("lblNarrator", isHost); // głos narratora ma sens tylko na telefonie Hosta
+    pokaz("ustawieniaNarratora", isHost); // głos narratora (i jego wybór) ma sens tylko na telefonie Hosta
 }
 
 // Rysuje listę graczy w lobby (room - obiekt pokoju z bazy)
@@ -214,12 +214,12 @@ export function renderGra(room, { myNick, isHost, czasSerwera = () => Date.now()
     pokaz("hostGameControls", isHost && !koniec);
 
     // --- TURY NOCNE --- //
-    // Wszyscy widzą neutralne "Tura X z Y" (bez nazw ról), a gracz, którego rola właśnie się budzi, dostaje wyraźny sygnał
+    // Wszyscy widzą to samo: neutralne "Tura X z Y" (bez nazw ról). Nie ma żadnego sygnału "to Twoja tura" -
+    // o tym, kto się budzi, informuje wyłącznie głos z telefonu Hosta, a sygnał na ekranie zdradzałby role
     const nocnaTura = !koniec && fazaKlucz === FAZA.NOC && Boolean(room.tura);
     const tury = room.tury || [];
     el("turaInfo").innerText = nocnaTura ? `Tura ${tury.indexOf(room.tura) + 1} z ${tury.length}` : "";
     pokaz("turaInfo", nocnaTura && tury.length > 0);
-    pokaz("turaBanner", nocnaTura && mojStanZywy && mojaRola.tura === room.tura);
 
     // --- EKRAN KOŃCA GRY --- //
     el("phaseBox").classList.toggle("koniec", koniec);
@@ -338,13 +338,39 @@ export function odswiezUmiejetnosc(rolaKlucz) {
 export function ustawFormularzDzwieku(ustawienia) {
     el("chkWibracje").checked = ustawienia.wibracje;
     el("chkNarrator").checked = ustawienia.narrator;
+    el("selStyl").value = ustawienia.styl;
+    el("selGlos").value = ustawienia.glos;
+}
+
+// Wypełnia listę głosów (polskie głosy z przeglądarki, od najlepszego) i zaznacza wybrany; "auto" = najlepszy znaleziony.
+// Głosy czasem ładują się z opóźnieniem, więc funkcja jest wołana ponownie po ich pojawieniu się
+export function odswiezListeGlosow(glosy, wybrany) {
+    const lista = el("selGlos");
+    lista.innerHTML = "";
+
+    const auto = document.createElement("option");
+    auto.value = "auto";
+    auto.innerText = "Automatycznie (najlepszy znaleziony)";
+    lista.appendChild(auto);
+
+    glosy.forEach((glos) => {
+        const opcja = document.createElement("option");
+        opcja.value = glos.name;
+        opcja.innerText = `${glos.name} (${glos.lang})`;
+        lista.appendChild(opcja);
+    });
+    lista.value = glosy.some((g) => g.name === wybrany) ? wybrany : "auto";
 }
 
 // Podpina formularz: naZmiane(ustawienia) po zmianie pola, naTest(ustawienia) po kliknięciu testu
 export function podepnijFormularzDzwieku({ naZmiane, naTest }) {
-    const odczytaj = () => ({ wibracje: el("chkWibracje").checked, narrator: el("chkNarrator").checked });
-    el("chkWibracje").addEventListener("change", () => naZmiane(odczytaj()));
-    el("chkNarrator").addEventListener("change", () => naZmiane(odczytaj()));
+    const odczytaj = () => ({
+        wibracje: el("chkWibracje").checked,
+        narrator: el("chkNarrator").checked,
+        glos: el("selGlos").value || "auto",
+        styl: el("selStyl").value || "narrator",
+    });
+    ["chkWibracje", "chkNarrator", "selGlos", "selStyl"].forEach((id) => el(id).addEventListener("change", () => naZmiane(odczytaj())));
     el("btnTestDzwieku").addEventListener("click", () => naTest(odczytaj()));
 }
 
